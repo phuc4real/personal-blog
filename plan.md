@@ -120,6 +120,8 @@ Vẫn phải deploy một Astro/EmDash worker riêng chỉ để làm API, phả
 - [ ] Đặt *preview deployments* = **None** (hoặc chỉ một số branch), để push lên `feat/emdash-migration` không sinh hàng loạt preview build fail trên Pages.
 
 **Git flow (giữ như hiện tại):** `feat/emdash-migration` → PR vào `main` → merge `main` → `release` = deploy production. Worker mới cũng deploy từ `release`, giống Pages bây giờ.
+- [x] `wrangler login` (account `388355fb…`, có Pages project `personal-blog` đang giữ `dafuklab.xyz`).
+- [x] ⚠️ **Bật R2 trên dashboard** (đã bật 2026-12-04) (R2 Object Storage → bật/Purchase R2 Plan). Account hiện báo lỗi `10042 Please enable R2`. Phải bật mới deploy được, vì EmDash cần R2 làm media storage (bỏ R2 thì EmDash lưu file xuống đĩa local, Workers không có). Gói R2 Free: 10 GB lưu trữ, 1 triệu thao tác class A + 10 triệu class B mỗi tháng, egress miễn phí. Cloudflare có thể đòi gắn phương thức thanh toán khi bật, nhưng chỉ tính tiền khi vượt hạn mức.
 - [ ] Tag lại bản Angular cuối: `git tag angular-final` để có thể rollback. **Giữ nguyên project cũ** (không xóa) cho tới khi site mới ổn định ít nhất 1–2 tuần.
 - [ ] Chụp screenshot baseline cho visual regression (mục 2.5).
 
@@ -279,16 +281,21 @@ Vì `dafuklab.xyz` đang phục vụ bản Angular và passkey gắn với hostn
 | `preview` | `dafuklab-preview.<account>.workers.dev` | `dafuklab-preview` / `dafuklab-media-preview` | Test toàn bộ (wizard, nhập thử bài, so theme). Admin ở đây là admin "nháp" |
 | production | `https://dafuklab.xyz` (+ `www` redirect) | `dafuklab` / `dafuklab-media` | DB sạch, wizard chạy **trên domain thật** |
 
-**Bước 5.1 – Preview (trước cutover, không ảnh hưởng site cũ):**
+**Bước 5.1 – Preview ✅ (2026-12-04)** → https://dafuklab-preview.df68.workers.dev
+
+Cách làm thực tế: key được ghi thẳng vào một file JSON tạm nằm ngoài repo (không in ra), rồi upload **cùng lần deploy đầu tiên**. Nhờ vậy Worker không bao giờ chạy mà thiếu key, và không cần `secret put` lên một Worker chưa tồn tại:
 
 ```bash
-npx emdash secrets generate
-npx wrangler secret put EMDASH_ENCRYPTION_KEY --name dafuklab-preview
-npm run build
-npm run deploy:preview      # = CLOUDFLARE_ENV=preview astro build && wrangler deploy
+npx emdash secrets generate > <file tạm ngoài repo>       # rồi bọc thành {"EMDASH_ENCRYPTION_KEY":"..."}
+npm run build:preview
+npx wrangler deploy --secrets-file <file tạm>.json
+# xoá file tạm sau khi deploy (Cloudflare đã giữ secret)
 ```
 
-- [ ] Chạy wizard trên preview, nhập thử content, so screenshot với baseline (mục 2.5), test light/dark, mobile, 404 trả status 404 thật.
+- [x] Lần deploy đầu tự tạo KV `dafuklab-preview-session`, D1 `dafuklab-preview`, R2 `dafuklab-media-preview`, Durable Object `EmDashRoom`. `wrangler.jsonc` không bị sửa.
+- [x] Wizard đã chạy (nạp nội dung từ seed, passkey), ngày `hello-world` đã lùi về 2026-01-05.
+- [x] Kiểm tra: `/`, `/post/hello-world`, `/about`, `/project`, `/contact`, `/rss.xml` → 200; path sai → 404; admin đòi đăng nhập; ngày hiện `2026.01.05` ở home, bài viết, RSS.
+- Lần sau chỉ cần `npm run deploy:preview` (secret giữ nguyên giữa các lần deploy).
 
 **Bước 5.2 – Chuẩn bị production:**
 
@@ -301,12 +308,12 @@ npm run deploy:preview      # = CLOUDFLARE_ENV=preview astro build && wrangler d
 "vars": { "EMDASH_SITE_URL": "https://dafuklab.xyz" }
 ```
 
-- [ ] `npx wrangler secret put EMDASH_ENCRYPTION_KEY --name dafuklab` (production, **khác** key preview).
+- [ ] Tạo key production **mới** (khác preview) và upload bằng `npx wrangler deploy --secrets-file …` ở lần deploy đầu (giống 5.1).
 - [ ] (Khuyến nghị) Tạo Cloudflare Access app (Zero Trust Free, ≤50 user) chặn `dafuklab.xyz/_emdash/admin*`, chỉ cho email của ông vào. Như vậy không ai chen vào setup wizard trong lúc cutover, và admin có thêm một lớp bảo vệ lâu dài.
 
 **Bước 5.3 – Cutover (downtime vài phút):**
 
-1. Dashboard → **Workers & Pages → Pages project `personal-blog`** → **Custom domains** → gỡ `dafuklab.xyz` (chỉ gỡ domain, không xóa project). Sau đó vào **DNS** của zone `dafuklab.xyz` kiểm tra: nếu còn record `CNAME dafuklab.xyz → personal-blog.pages.dev` thì xóa đi, vì Worker custom domain sẽ báo lỗi nếu hostname đã có DNS record. Làm tương tự cho `www` nếu có.
+1. Dashboard → **Workers & Pages → Pages project `personal-blog`** → **Custom domains** → gỡ `dafuklab.xyz` (chỉ gỡ domain, không xóa project). Sau đó vào **DNS** của zone `dafuklab.xyz` kiểm tra: nếu còn record `CNAME dafuklab.xyz → personal-blog-9u2.pages.dev` thì xóa đi, vì Worker custom domain sẽ báo lỗi nếu hostname đã có DNS record. Làm tương tự cho `www` nếu có.
 2. `npx wrangler deploy` (production): Wrangler tạo D1/R2/KV và gắn custom domain `dafuklab.xyz` vào Worker.
 3. **Ngay lập tức** mở `https://dafuklab.xyz/_emdash/admin` → setup wizard → tạo admin, đăng ký **≥ 2 passkey** (VD: Windows Hello + điện thoại / security key).
 4. Trong wizard chọn **nạp nội dung mẫu** (nội dung thật nằm trong seed), lùi ngày `hello-world` về 2026-01-05 (Phase 4), rồi kiểm tra `/`, `/post/hello-world`, `/about`, `/project`, `/contact`, 404.

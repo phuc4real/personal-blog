@@ -44,6 +44,7 @@ const {
 } = Astro.props;
 
 const site = await getSiteIdentity();
+if (Astro.cache?.enabled) Astro.cache.set(site.cacheHint);
 const menuResult = await getMenuWithCacheHint("primary");
 if (Astro.cache?.enabled) Astro.cache.set(menuResult.cacheHint);
 

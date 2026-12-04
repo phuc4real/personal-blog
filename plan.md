@@ -122,7 +122,7 @@ Vẫn phải deploy một Astro/EmDash worker riêng chỉ để làm API, phả
 **Git flow (giữ như hiện tại):** `feat/emdash-migration` → PR vào `main` → merge `main` → `release` = deploy production. Worker mới cũng deploy từ `release`, giống Pages bây giờ.
 - [x] `wrangler login` (account `388355fb…`, có Pages project `personal-blog` đang giữ `dafuklab.xyz`).
 - [x] ⚠️ **Bật R2 trên dashboard** (đã bật 2026-12-04) (R2 Object Storage → bật/Purchase R2 Plan). Account hiện báo lỗi `10042 Please enable R2`. Phải bật mới deploy được, vì EmDash cần R2 làm media storage (bỏ R2 thì EmDash lưu file xuống đĩa local, Workers không có). Gói R2 Free: 10 GB lưu trữ, 1 triệu thao tác class A + 10 triệu class B mỗi tháng, egress miễn phí. Cloudflare có thể đòi gắn phương thức thanh toán khi bật, nhưng chỉ tính tiền khi vượt hạn mức.
-- [ ] Tag lại bản Angular cuối: `git tag angular-final` để có thể rollback. **Giữ nguyên project cũ** (không xóa) cho tới khi site mới ổn định ít nhất 1–2 tuần.
+- [x] Tag lại bản Angular cuối: `angular-final` (= `de4a134`). Pages project `personal-blog` đã **xoá** ngày 2026-12-04; muốn chạy lại bản Angular thì checkout tag này, build, `wrangler pages deploy`.
 - [ ] Chụp screenshot baseline cho visual regression (mục 2.5).
 
 ### Phase 1 – Scaffold EmDash ✅
@@ -365,14 +365,20 @@ Phần dưới là kế hoạch gốc, giữ lại để tham khảo.
 
 ### Phase 6 – SEO, hiệu năng, vận hành (~0.5 ngày)
 
-- [ ] `sitemap.xml` và `rss.xml` (Astro endpoint dùng `getEmDashCollection('posts')`).
-- [ ] `robots.txt`, OG tags qua `getSeoMeta`.
-- [ ] Bật cache (`Astro.cache.set(cacheHint)`) để publish tự purge.
+**Đã làm (2026-12-04):**
+
+- [x] `sitemap.xml` + `robots.txt`: EmDash tự phục vụ (index → `sitemap-posts.xml`, `sitemap-pages.xml`; robots chặn `/_emdash/`, sửa được trong admin → SEO). Không tự viết lại. Các trang tĩnh (`/`, `/project`, `/contact`) không có trong sitemap, chấp nhận vì trang nào cũng link tới.
+- [x] **Workers Cache**: `cache: { provider: cacheCloudflare() }` + `routeRules` (`maxAge: 3600, swr: 86400`) cho `/`, `/post/[slug]`, `/[slug]`, `/project`, `/contact`. Layout đăng ký cache hint của menu và site settings. Cache trúng thì Worker không chạy (không CPU, không query D1). Publish/sửa nội dung purge theo tag; mỗi lần deploy bắt đầu với cache trống (key gồm version). Người đăng nhập / preview không bị cache (EmDash tự loại).
+- [x] `Server-Timing` bị gỡ khỏi trang public: `src/worker.ts` kế thừa `EmDashWorker` và xoá header (giữ cho `/_emdash/`).
+- [x] **Sự cố + sửa:** `routes` ở top-level **được kế thừa** sang `env.preview` (khác với bindings/vars). Hai lần `deploy:preview` lúc 14:28–14:30 UTC đã chuyển custom domain `dafuklab.xyz` sang Worker `dafuklab-preview` (~5 phút site đọc DB preview, nội dung giống nhau, admin vẫn sau Access). Đã sửa: `env.preview` có `"routes": []`, `"workers_dev": true`; production `"workers_dev": false`; redeploy production để lấy lại domain, kiểm chứng bằng dữ liệu khác nhau giữa 2 DB. **Bài học:** luôn `grep routes dist/server/wrangler.json` trước khi deploy preview.
+
+**Còn lại:**
+
+
 - [ ] Media: cấu hình `publicUrl` cho R2 (custom domain cho bucket) để ảnh serve thẳng từ R2.
 - [ ] Theo dõi: `wrangler tail`, `npx emdash doctor`, Workers Analytics; để ý limit Free plan (100k request/ngày, CPU 10ms, D1 5M rows read/ngày).
 - [ ] Backup: lịch `wrangler d1 export dafuklab --remote --output backup.sql` (cron GitHub Action hàng tuần, lưu artifact) + `npx emdash site export`.
 - [ ] Lighthouse / web-perf so với bản Angular.
-- [ ] Response đang trả header `Server-Timing` (thời gian query DB, số query, cache hit/miss) ra public. Không nguy hiểm nhưng lộ chi tiết nội bộ: xem cách tắt trong config EmDash/Astro.
 - [ ] Visual regression tự động phải chạy trên **bản build production** (`npm run build && wrangler dev` hoặc preview), không chỉ dev server: thứ tự CSS khác nhau giữa hai chế độ.
 
 ### Phase 7 – Cleanup & cutover (~0.5 ngày)

@@ -1,4 +1,5 @@
 import cloudflare from "@astrojs/cloudflare";
+import { cacheCloudflare } from "@astrojs/cloudflare/cache";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
 import { defineConfig, fontProviders } from "astro/config";
@@ -12,6 +13,19 @@ export default defineConfig({
 	// global classes (.empty-state, .empty-title, ...) exactly as before.
 	scopedStyleStrategy: "attribute",
 	adapter: cloudflare(),
+	// Workers Cache in front of the Worker: a cache hit runs no code and no D1
+	// query. Pages register EmDash cache hints (tags), so publishing or editing
+	// content, menus or settings purges what it touches. Every deploy starts
+	// with an empty cache (the cache key includes the Worker version).
+	// Signed-in and preview requests are never cached (EmDash opts them out).
+	cache: { provider: cacheCloudflare() },
+	routeRules: {
+		"/": { maxAge: 3600, swr: 86400 },
+		"/post/[slug]": { maxAge: 3600, swr: 86400 },
+		"/[slug]": { maxAge: 3600, swr: 86400 },
+		"/project": { maxAge: 3600, swr: 86400 },
+		"/contact": { maxAge: 3600, swr: 86400 },
+	},
 	image: {
 		layout: "constrained",
 		responsiveStyles: true,

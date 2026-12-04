@@ -36,6 +36,11 @@
 	// (and its CNAME deleted), see plan.md Phase 5.3.
 	"routes": [{ "pattern": "dafuklab.xyz", "custom_domain": true }],
 	"vars": { "EMDASH_SITE_URL": "https://dafuklab.xyz" },
+	// Production is served only from dafuklab.xyz. Declared explicitly: with
+	// "routes" set, wrangler would otherwise turn workers.dev off by default
+	// for every env, including preview.
+	"workers_dev": false,
+	"preview_urls": false,
 
 	"env": {
 		// Test environment on workers.dev with its own data.
@@ -44,6 +49,13 @@
 		// so "wrangler deploy --env preview" does nothing. Use: npm run deploy:preview
 		"preview": {
 			"name": "dafuklab-preview",
+			// Preview lives on dafuklab-preview.<account>.workers.dev ONLY.
+			// "routes" IS inherited from the top level: without this empty list a
+			// preview deploy takes the dafuklab.xyz custom domain away from
+			// production (happened once on 2026-12-04).
+			"routes": [],
+			"workers_dev": true,
+			"preview_urls": false,
 			"d1_databases": [
 				{
 					"binding": "DB",

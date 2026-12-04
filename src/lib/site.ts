@@ -1,4 +1,4 @@
-import { getSiteSettings } from "emdash";
+import { getSiteSettingsWithCacheHint } from "emdash";
 
 /** Fallbacks used until (or unless) the site settings say otherwise. */
 export const SITE_DEFAULTS = {
@@ -15,9 +15,14 @@ export function pageTitle(title: string): string {
 	return `${title} | ${TITLE_SUFFIX}`;
 }
 
+/**
+ * Title, tagline and timezone from the site settings. `cacheHint` lets a
+ * cached route be purged when the settings change in the admin.
+ */
 export async function getSiteIdentity() {
-	const settings = await getSiteSettings();
+	const { data: settings, cacheHint } = await getSiteSettingsWithCacheHint();
 	return {
+		cacheHint,
 		title: settings?.title || SITE_DEFAULTS.title,
 		tagline: settings?.tagline || "",
 		timeZone: settings?.timezone || SITE_DEFAULTS.timeZone,

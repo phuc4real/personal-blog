@@ -1,0 +1,362 @@
+# Plan: Migrate personal-blog → EmDash CMS + deploy lên Cloudflare
+
+> Ngày lập: 2026-12-04 · Branch hiện tại: `release` · Đề xuất branch làm việc: `feat/emdash-migration`
+>
+> **Đã chốt:** domain `dafuklab.xyz` (zone đã có trên Cloudflare) · **Workers Free plan** · rebuild hoàn toàn bằng Astro · **giữ nguyên 100% style/theme cyberpunk hiện tại**.
+>
+> **Hiện trạng production:** bản Angular đang chạy tại https://dafuklab.xyz trên **Cloudflare Pages, project `personal-blog`** (static + SPA fallback: mọi path đều trả 200).
+>
+> **Tên tài nguyên mới:** Worker `dafuklab`, D1 `dafuklab`, R2 `dafuklab-media` (bản preview thêm hậu tố `-preview`). Cố ý đặt khác tên Pages project `personal-blog` để không lẫn trong danh sách Workers & Pages.
+
+---
+
+## 1. Review hiện trạng
+
+### 1.1 Kiến trúc hiện tại
+
+| Thành phần | Hiện trạng |
+|---|---|
+| Framework | Angular 21 SPA (standalone, signals, OnPush, lazy routes), **không SSR/prerender** |
+| Content | `public/posts/*.md` + `public/posts/index.json` (khai báo tay), hiện có **1 post** (`hello-world`) |
+| Data layer | `BlogService` fetch `/posts/index.json` và `/posts/{slug}.md` lúc runtime |
+| "Markdown" | `utils/markdown.ts` chỉ parse frontmatter (`title`, `dateKey`); body được split theo `\n\n` và render **plain text** |
+| Trang tĩnh | `about`, `contact`, `project` (data projects hard-code trong component), `not-found` |
+| Style | `src/styles.scss` (~400 dòng, CSS custom props, dark/light qua `[data-theme]`), `page-shell.component.scss`, style inline từng page |
+| Deploy | Chưa có (chỉ `http-server` local preview) |
+
+### 1.2 Vấn đề đáng chú ý (nên xử lý trong lúc migrate)
+
+1. **Markdown không thực sự được render** – heading, link, list, code block, image… đều hiện thành text thô (`post-detail.component.ts`). Đây là hạn chế lớn nhất cho một blog.
+2. **Metadata bị lặp** giữa `index.json` và frontmatter → dễ lệch. Ví dụ đang lệch: `index.json` có `"title": " Hello world"` (dư khoảng trắng đầu).
+3. **SEO yếu**: SPA thuần, mọi post có `<title>` là `Post | phuc le`, không có meta description/OG theo post, không sitemap, không RSS.
+4. **404 giả**: route `**` redirect client-side sang `/404` → HTTP status luôn 200; deploy static cần thêm SPA fallback.
+5. **Không nhất quán**: section "what's new" hiển thị `dateKey` thô (`20260105`) còn danh sách bên dưới format `2026.01.05`; `topPosts` có sort nhưng `posts()` thì không sort.
+6. **FOUC theme**: theme từ `localStorage` chỉ áp dụng sau khi Angular bootstrap → user light-mode sẽ thấy nháy dark.
+7. **Hard-code**: footer `© 2026`, "Last updated: 2026-01-02" ở about, danh sách projects trong component.
+8. **Email plaintext** ở contact page → dễ bị bot cào spam.
+9. **README lỗi thời**: ghi Angular 19+, thực tế là 21; quy trình thêm post thủ công 2 bước.
+
+Điểm tốt cần **giữ lại**: design system (CSS variables, cyberpunk theme), accessibility (skip-link, aria, `prefers-reduced-motion`), hiệu ứng reveal-on-scroll, cấu trúc page-shell.
+
+### 1.3 Quan sát trên site live (dafuklab.xyz, 2026-12-04)
+
+| Trang | Ghi nhận |
+|---|---|
+| `/` | Welcome banner (có nút ✕, hiệu ứng scan), box "what's new" (ngày dạng `20260105`), list "new post" (ngày `2026.01.05`) + nút MORE, divider glow, box "EXPLORE MORE" |
+| `/post/hello-world` | Chỉ có ngày + title + text thường, không render markdown |
+| `/about`, `/project`, `/contact` | Hoạt động tốt; contact dùng bảng 4 dòng (facebook/email/github/myanimelist) |
+| URL không tồn tại | Client redirect sang **`/404`** (URL bị đổi, status 200) |
+| Light mode | Có, nền sáng + grid tím nhạt; lưu `localStorage.theme` |
+| Layout | 3 cột: sidebar (logo glitch SVG + nav + toggle) · khung nội dung viền tím (`--content-max: 520px`, nút BACK góc trên, ▲TOP góc dưới) · khoảng trống bên phải |
+
+---
+
+## 2. Quyết định kiến trúc
+
+**EmDash** là CMS open-source dựa trên **Astro**, chạy trên **Cloudflare Workers**, content lưu ở **D1**, media ở **R2**, admin UI tại `/_emdash/admin`. Core packages đã stable (1.x).
+
+### Lựa chọn: Rewrite frontend sang Astro (đề xuất) ✅
+
+- EmDash là Astro integration → frontend phải là Astro. Port các component Angular sang `.astro` (template gần như HTML thuần, SCSS giữ nguyên được).
+- Được SSR thật trên Workers → giải quyết luôn vấn đề SEO, 404 status, FOUC, render rich text (Portable Text).
+- Site nhỏ (6 page, ~2.1k dòng TS/SCSS) → chi phí rewrite thấp.
+
+### Phương án bị loại: giữ Angular SPA, dùng EmDash headless qua REST API
+
+Vẫn phải deploy một Astro/EmDash worker riêng chỉ để làm API, phải tự render Portable Text trong Angular, giữ nguyên các vấn đề SEO. Phức tạp hơn mà lợi ích ít hơn → **không chọn**.
+
+### Phân loại nội dung
+
+| Nội dung | Đi về đâu | Lý do |
+|---|---|---|
+| Blog posts | Collection `posts` (EmDash) | Nội dung chính, cần editor/draft/schedule |
+| Projects | Collection `projects` (EmDash) | Hết hard-code, thêm/sửa qua admin |
+| About | Collection `pages` (slug `about`) *hoặc* Astro page tĩnh | Muốn sửa qua admin thì dùng `pages` |
+| Contact, 404 | Astro page tĩnh | Ít thay đổi |
+
+---
+
+## 2.5 Giữ nguyên theme cyberpunk (yêu cầu bắt buộc)
+
+**Nguyên tắc: port CSS nguyên văn, không redesign, không đổi tên class.** Code hiện tại không dùng `:host`, `::ng-deep` hay `ViewEncapsulation`, nên style chuyển sang Astro gần như copy/paste.
+
+**Inventory cần bê nguyên:**
+
+| Nguồn | Nội dung | Đích trong Astro |
+|---|---|---|
+| `src/styles.scss` (397 dòng) | Tokens `:root` + `[data-theme="light"]` (màu `--neon-magenta #ff2b9f`, `--accent-cyan #00afec`, `--purple-muted #7e3c93`, `--bg-page #0a0a0f`, các biến `color-mix`, spacing `--space-*`, `--content-max`, `--dur-*`, `--ease-atmospheric`), grid nền `body::before`, `.reveal-on-scroll`, `.motion-scan` / `@keyframes banner-scan`, `.motion-float` / `ambient-float`, `pulse`, khối `prefers-reduced-motion`, breakpoint 768px | `src/styles/global.scss` — **copy nguyên file**, import 1 lần trong layout |
+| `page-shell.component.scss` (293 dòng) | Grid 3 cột, sidebar, nav, khung, corner BACK/TOP, footer, skip-link, breakpoint 980 / 720 / 720-landscape / 360px | `<style lang="scss">` trong `PageShell.astro` (scoped) — copy nguyên văn |
+| `styles` inline trong từng `*.component.ts` | Style riêng của home / about / project / contact / not-found / post-detail | `<style lang="scss">` trong page `.astro` tương ứng |
+| `page-shell.component.html` | Logo glitch SVG 3 lớp (cyan offset, magenta, nửa trên trắng `clip-path`), icon theme toggle | Copy markup nguyên văn |
+| `src/index.html` | Font **Audiowide** (Google Fonts, `text=PHUC%20LE`) | Giữ y hệt (hoặc self-host `.woff2` subset để bỏ request ngoài) |
+| `public/assets/icon.svg`, `poster.svg` | Favicon, poster | `public/assets/` giữ nguyên đường dẫn |
+
+**Những chỗ cần chú ý khi port:**
+
+- Style scoped của Astro gắn class `astro-xxxx` giống cơ chế emulated của Angular. Nội dung render từ `<PortableText>` **không** nhận style scoped → style cho body bài viết phải dùng `:global(...)` hoặc đặt trong `global.scss` dưới `.event-body`.
+- Reveal-on-scroll: giữ class `.reveal-on-scroll` / `.is-visible` và biến `--reveal-delay` / `--reveal-distance`. Directive sẽ thành 1 script dùng chung. Khi JS tắt, element phải **hiện mặc định** (thêm class `js` lên `<html>` rồi mới ẩn), tránh trang trắng.
+- Theme: script inline trong `<head>` set `data-theme` trước khi paint; nút toggle cập nhật `aria-pressed` và `aria-label` như bản cũ.
+- Welcome banner: lưu trạng thái dismiss trong localStorage như cũ. Banner render ẩn mặc định, script quyết định có hiện hay không, để tránh nháy.
+- Style mới (chỉ thêm, không sửa token): typography cho h2/h3, list, `code`/`pre`, blockquote, link, image trong bài viết, dùng lại token có sẵn (magenta cho heading, cyan cho link, viền `--purple-muted`).
+
+**Kiểm tra đúng theme (visual regression):**
+
+1. Trước khi đụng code: chụp screenshot baseline từ production hiện tại cho `/`, `/post/hello-world`, `/about`, `/project`, `/contact`, `/404` × {dark, light} × {1440px, 768px, 375px}. Có thể dùng Playwright `toHaveScreenshot` (lưu ở `tests/visual/`).
+2. Sau mỗi page port xong: chạy lại với bản Astro local, sai khác phải ≈ 0 (trừ phần nội dung cố ý thay đổi: ngày thống nhất format, body bài viết rich text).
+3. Kiểm thêm thủ công: hover state, glow, banner scan animation, `prefers-reduced-motion`.
+
+---
+
+## 3. Các phase
+
+### Phase 0 – Chuẩn bị (~0.5 ngày)
+
+- [ ] Tạo branch `feat/emdash-migration` từ `release`.
+- [ ] Cài Node **≥ 22.23.4** (yêu cầu của Cloudflare guide), Wrangler **≥ 4.135** (cần cho Worker Previews).
+- [ ] `npx wrangler login` vào account đang chứa zone `dafuklab.xyz`.
+- [x] Pages project `personal-blog` **đang nối GitHub**, production branch = **`release`**.
+- [ ] Ghi lại build command + output dir hiện tại của Pages (để còn rollback/đối chiếu).
+- [ ] ⚠️ **Tắt auto-deploy của Pages trước khi merge bất cứ gì của migration vào `release`:** Pages → `personal-blog` → Settings → Builds → **Branch control** → tắt *automatic production deployments* (hoặc **Pause deployments**). Nếu không, Pages sẽ build code Astro bằng build command của Angular → fail, hoặc deploy ra bản hỏng trong khi `dafuklab.xyz` vẫn còn gắn vào Pages.
+- [ ] Đặt *preview deployments* = **None** (hoặc chỉ một số branch), để push lên `feat/emdash-migration` không sinh hàng loạt preview build fail trên Pages.
+
+**Git flow (giữ như hiện tại):** `feat/emdash-migration` → PR vào `main` → merge `main` → `release` = deploy production. Worker mới cũng deploy từ `release`, giống Pages bây giờ.
+- [ ] Tag lại bản Angular cuối: `git tag angular-final` để có thể rollback. **Giữ nguyên project cũ** (không xóa) cho tới khi site mới ổn định ít nhất 1–2 tuần.
+- [ ] Chụp screenshot baseline cho visual regression (mục 2.5).
+
+### Phase 1 – Scaffold EmDash (~0.5 ngày)
+
+Scaffold vào thư mục tạm rồi merge vào repo (tránh đè file hiện có):
+
+```bash
+npm create emdash@latest -- emdash-tmp --template cloudflare:starter --yes
+# hoặc chọn template "Blog" ở chế độ interactive để có sẵn collection posts
+```
+
+- [ ] Chuyển code Angular cũ sang `legacy/` (xóa ở Phase 7), đưa nội dung scaffold lên root.
+- [ ] Kiểm tra cấu trúc sinh ra: `astro.config.mjs`, `wrangler.jsonc`, `src/worker.ts`, `src/live.config.ts`, `.emdash/seed.json`.
+- [ ] Đảm bảo `.env` (chứa `EMDASH_ENCRYPTION_KEY`) nằm trong `.gitignore`. Thêm cả `.wrangler/`, `dist/`, `emdash-env.d.ts` (nếu là file generate).
+- [ ] **Free plan (bắt buộc)**: xóa `worker_loaders` trong `wrangler.jsonc` và bỏ `sandboxRunner: sandbox()` trong `astro.config.mjs`. Trả lời **No** cho câu hỏi sandboxed plugins khi scaffold. Không bật `coEditing` (không cần cho blog 1 người).
+- [ ] `npm run dev` → mở `http://localhost:4321/_emdash/admin`, chạy setup wizard local.
+
+Config mục tiêu:
+
+```js
+// astro.config.mjs
+import cloudflare from '@astrojs/cloudflare';
+import react from '@astrojs/react';
+import { d1, r2 } from '@emdash-cms/cloudflare';
+import { defineConfig } from 'astro/config';
+import emdash from 'emdash/astro';
+
+export default defineConfig({
+  site: 'https://dafuklab.xyz',
+  output: 'server',
+  adapter: cloudflare(),
+  integrations: [
+    react(),
+    emdash({
+      database: d1({ binding: 'DB', session: 'auto' }),
+      storage: r2({ binding: 'MEDIA' }),
+      migrations: { runtime: 'check', dev: 'auto' },
+    }),
+  ],
+});
+```
+
+```jsonc
+// wrangler.jsonc (rút gọn)
+{
+  "name": "dafuklab",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "dafuklab" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "dafuklab-media" }],
+  "triggers": { "crons": ["* * * * *"] }   // cần cho scheduled publishing
+}
+```
+
+### Phase 2 – Content model (~0.5 ngày)
+
+Định nghĩa trong `.emdash/seed.json` (seed chỉ áp dụng cho DB **mới**, trước khi chạy setup wizard; sau đó schema sống trong DB, đổi qua admin "Content Types" hoặc `npx emdash schema ...`).
+
+**`posts`** – `urlPattern: "/post/{slug}"` (giữ URL cũ), `supports: ["drafts","revisions","preview","search","seo"]`
+
+| Field | Type | Ghi chú |
+|---|---|---|
+| `title` | string, required | |
+| `excerpt` | text | thay cho `preview` trong `index.json` |
+| `content` | portableText | thay cho body markdown |
+| `featured_image` | image | optional, dùng cho OG image |
+| *(ngày)* | `published_at` hệ thống | thay cho `dateKey` (`20260105` → `2026-01-05`) |
+
+Cân nhắc thêm taxonomy `tags`/`category` (tech, anime, notes…) đúng với nội dung trang about mô tả.
+
+**`projects`** – `name` (string), `url` (string), `description` (text), `order` (integer).
+
+**`pages`** – `title`, `content` (portableText) – dùng cho `about`.
+
+- [ ] Viết seed, reset DB local, chạy lại wizard, xác nhận collections xuất hiện trong admin.
+- [ ] `npx emdash types` / dev server sinh `emdash-env.d.ts` để có type cho `post.data.*`.
+
+### Phase 3 – Port giao diện sang Astro (~2–3 ngày)
+
+Map component:
+
+| Angular | Astro |
+|---|---|
+| `page-shell.component.{html,scss,ts}` | `src/layouts/PageShell.astro` (+ `<script>` cho theme toggle, back, scroll-to-top) |
+| `styles.scss` | `src/styles/global.scss` (import trong layout; Astro hỗ trợ SCSS khi cài `sass`) |
+| `reveal-on-scroll.directive.ts` | `src/scripts/reveal.ts` – 1 IntersectionObserver cho mọi `[data-reveal]`, delay/distance qua `style="--reveal-delay:…"` |
+| `home.component.ts` | `src/pages/index.astro` |
+| `post-detail.component.ts` | `src/pages/post/[slug].astro` |
+| `project.component.ts` | `src/pages/project.astro` |
+| `about.component.ts` | `src/pages/about.astro` |
+| `contact.component.ts` | `src/pages/contact.astro` |
+| `not-found.component.ts` | `src/pages/404.astro` |
+| `blog.service.ts`, `utils/markdown.ts` | **Xóa** – thay bằng `getEmDashCollection` / `getEmDashEntry` |
+
+Chi tiết:
+
+- [ ] **Layout**: đưa `<head>` từ `src/index.html` vào `PageShell.astro`; thêm `getSeoMeta()` cho title/description/OG theo từng page; giữ font Audiowide (cân nhắc self-host để bỏ request tới Google Fonts).
+- [ ] **Chống FOUC theme**: inline script trong `<head>` (`is:inline`) đọc `localStorage.theme` và set `data-theme` **trước khi paint**.
+- [ ] **Home**:
+  ```astro
+  ---
+  import { getEmDashCollection } from 'emdash';
+  const { entries: posts, error, cacheHint } = await getEmDashCollection('posts', {
+    orderBy: { published_at: 'desc' }, limit: 20,
+  });
+  if (error) throw error;
+  if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+  const topPosts = posts.slice(0, 3);
+  ---
+  ```
+  Welcome banner (dismiss bằng localStorage) → giữ bằng script nhỏ, banner mặc định `hidden` để tránh nháy. Dùng **cùng một hàm format ngày** cho "what's new" và danh sách post.
+- [ ] **Post detail**: `getEmDashEntry('posts', decodeSlug(Astro.params.slug))`; không có → `Astro.rewrite('/404')` (đặt `cacheHint` trước). Render body bằng `<PortableText value={post.data.content} />` từ `emdash/ui`; style lại heading/list/code/link/blockquote theo theme cyberpunk.
+- [ ] **Loading/error states** client-side không còn cần (SSR) → bỏ; lỗi server do `500.astro`/error page xử lý.
+- [ ] **Contact**: obfuscate email (ghép chuỗi bằng JS hoặc dùng form + Turnstile sau này).
+- [ ] **Footer**: năm động `new Date().getFullYear()`.
+- [ ] Bỏ `<base href="/">`, `routerLink` → `<a href>` thường; `routerLinkActive` → so sánh `Astro.url.pathname`.
+- [ ] Kiểm tra accessibility (axe) và `prefers-reduced-motion` như bản cũ.
+
+### Phase 4 – Migrate content (~0.5 ngày)
+
+Chỉ có 1 post + 1 project → **nhập tay qua admin là nhanh nhất**. Nếu muốn có script cho tương lai:
+
+- [ ] Script `scripts/import-markdown.ts`: đọc `legacy/public/posts/*.md` → parse frontmatter → chuyển markdown → Portable Text blocks (`{ _type: 'block', style: 'normal'|'h2'…, children: [{ _type: 'span', text }] }`) → gọi `npx emdash content create posts --data '<json>'` (hoặc REST API với API token).
+- [ ] Map `dateKey` → `published_at`, `preview` → `excerpt`, sửa title thừa khoảng trắng.
+- [ ] Nhập project `personal-blog` vào `projects` (cập nhật description: giờ là Astro + EmDash).
+- [ ] Nhập nội dung about vào `pages/about`.
+- [ ] Ảnh (`public/assets/poster.svg`, …): asset giao diện giữ ở `public/`; ảnh trong bài upload lên Media (R2).
+
+### Phase 5 – Deploy Cloudflare (~0.5–1 ngày)
+
+Vì `dafuklab.xyz` đang phục vụ bản Angular và passkey gắn với hostname, deploy chia làm 2 môi trường:
+
+| Môi trường | URL | D1 / R2 | Mục đích |
+|---|---|---|---|
+| `preview` | `dafuklab-preview.<account>.workers.dev` | `dafuklab-preview` / `dafuklab-media-preview` | Test toàn bộ (wizard, nhập thử bài, so theme). Admin ở đây là admin "nháp" |
+| production | `https://dafuklab.xyz` (+ `www` redirect) | `dafuklab` / `dafuklab-media` | DB sạch, wizard chạy **trên domain thật** |
+
+**Bước 5.1 – Preview (trước cutover, không ảnh hưởng site cũ):**
+
+```bash
+npx emdash secrets generate
+npx wrangler secret put EMDASH_ENCRYPTION_KEY --env preview
+npm run build
+npx wrangler deploy --env preview
+```
+
+- [ ] Chạy wizard trên preview, nhập thử content, so screenshot với baseline (mục 2.5), test light/dark, mobile, 404 trả status 404 thật.
+
+**Bước 5.2 – Chuẩn bị production:**
+
+```jsonc
+// wrangler.jsonc (top-level = production)
+"routes": [
+  { "pattern": "dafuklab.xyz", "custom_domain": true }
+  // tuỳ chọn: { "pattern": "www.dafuklab.xyz", "custom_domain": true } + redirect www → apex
+],
+"vars": { "EMDASH_SITE_URL": "https://dafuklab.xyz" }
+```
+
+- [ ] `npx wrangler secret put EMDASH_ENCRYPTION_KEY` (production, **khác** key preview).
+- [ ] (Khuyến nghị) Tạo Cloudflare Access app (Zero Trust Free, ≤50 user) chặn `dafuklab.xyz/_emdash/admin*`, chỉ cho email của ông vào. Như vậy không ai chen vào setup wizard trong lúc cutover, và admin có thêm một lớp bảo vệ lâu dài.
+
+**Bước 5.3 – Cutover (downtime vài phút):**
+
+1. Dashboard → **Workers & Pages → Pages project `personal-blog`** → **Custom domains** → gỡ `dafuklab.xyz` (chỉ gỡ domain, không xóa project). Sau đó vào **DNS** của zone `dafuklab.xyz` kiểm tra: nếu còn record `CNAME dafuklab.xyz → personal-blog.pages.dev` thì xóa đi, vì Worker custom domain sẽ báo lỗi nếu hostname đã có DNS record. Làm tương tự cho `www` nếu có.
+2. `npx wrangler deploy` (production): Wrangler tạo D1/R2/KV và gắn custom domain `dafuklab.xyz` vào Worker.
+3. **Ngay lập tức** mở `https://dafuklab.xyz/_emdash/admin` → setup wizard → tạo admin, đăng ký **≥ 2 passkey** (VD: Windows Hello + điện thoại / security key).
+4. Nhập content (Phase 4), kiểm tra `/`, `/post/hello-world`, `/about`, `/project`, `/contact`, 404.
+5. **Rollback** nếu có sự cố: gỡ custom domain khỏi Worker (Workers → `dafuklab` → Settings → Domains & Routes) rồi gắn lại vào Pages project `personal-blog` (Pages tự tạo lại CNAME). Bản Angular cuối vẫn còn trong deployment history của Pages, không cần build lại.
+
+**Email đăng nhập (tuỳ chọn):** magic link cần email provider – plugin `cloudflareEmail` (cần sender domain trên Cloudflare Email Sending + binding `send_email`) hoặc SMTP. Có thể bỏ qua nếu chỉ dùng passkey, nhưng khi đó mất hết passkey = phải reset auth qua DB. Phương án thay thế: bảo vệ `/_emdash/admin` bằng **Cloudflare Access** (`access({ teamDomain, audienceEnvVar })`).
+
+**CI/CD với GitHub Actions** (`.github/workflows/deploy.yml`):
+
+- Trigger: push vào **`release`** → deploy production; push vào `main` → deploy `--env preview` (optional).
+- Steps: `npm ci` → `npm run build` → `npx emdash migrate --status` → `npx emdash migrate` → `npx wrangler deploy` → `npx emdash migrate --check`.
+- Secrets/vars: `CLOUDFLARE_API_TOKEN` (quyền Workers Scripts Edit + D1 Edit + R2), `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`.
+- Đặt `migrations.runtime: 'check'` để migration chỉ chạy qua CI, không tự chạy ở request đầu tiên.
+- Lựa chọn thay thế đơn giản hơn: **Workers Builds**. Trên Worker `dafuklab` → Settings → Builds → connect cùng repo GitHub, production branch = `release`, deploy command `npx wrangler deploy`. Cách này giống trải nghiệm Pages hiện tại. Nhược điểm là không chạy được bước `emdash migrate` trước deploy, nên phải để `migrations.runtime: 'auto'` (blog nhỏ thì chấp nhận được). **Đề xuất: dùng Workers Builds cho đơn giản**, chuyển sang GitHub Actions khi cần kiểm soát migration.
+- Thứ tự an toàn: chỉ connect Workers Builds **sau** khi đã tắt auto-deploy của Pages, để 1 push vào `release` không kích hoạt cả hai.
+
+**Preview environment:** khai báo D1/R2 riêng trong `env.preview` của `wrangler.jsonc` (env **không** kế thừa binding từ top-level), deploy bằng `wrangler deploy --env preview`. Không gắn `routes` cho preview.
+
+**Giới hạn Workers Free cần để ý:**
+
+- **CPU 10ms/request**: SSR Astro + query D1 có thể chạm ngưỡng. Giảm thiểu: bật cache (`Astro.cache.set(cacheHint)`), giới hạn số post mỗi trang, không render ảnh qua Images mỗi request. Theo dõi lỗi `exceeded CPU` bằng `wrangler tail`. Nếu thường xuyên vượt thì lên Paid ($5/tháng).
+- **100k request/ngày**, **D1 5M rows read/ngày**, **KV 1.000 writes/ngày** (session admin dùng KV, nên đủ cho 1 người).
+- **Cron trigger** `* * * * *` (scheduled publishing) vẫn dùng được trên Free.
+
+### Phase 6 – SEO, hiệu năng, vận hành (~0.5 ngày)
+
+- [ ] `sitemap.xml` và `rss.xml` (Astro endpoint dùng `getEmDashCollection('posts')`).
+- [ ] `robots.txt`, OG tags qua `getSeoMeta`.
+- [ ] Bật cache (`Astro.cache.set(cacheHint)`) để publish tự purge.
+- [ ] Media: cấu hình `publicUrl` cho R2 (custom domain cho bucket) để ảnh serve thẳng từ R2.
+- [ ] Theo dõi: `wrangler tail`, `npx emdash doctor`, Workers Analytics; để ý limit Free plan (100k request/ngày, CPU 10ms, D1 5M rows read/ngày).
+- [ ] Backup: lịch `wrangler d1 export dafuklab --remote --output backup.sql` (cron GitHub Action hàng tuần, lưu artifact) + `npx emdash site export`.
+- [ ] Lighthouse / web-perf so với bản Angular.
+
+### Phase 7 – Cleanup & cutover (~0.5 ngày)
+
+- [ ] Xóa `legacy/`, `angular.json`, `tsconfig.app.json`, `tsconfig.spec.json`, các deps Angular, `http-server`.
+- [ ] Cập nhật `.vscode/` (launch/tasks), `.github/copilot-instructions.md` (đang toàn rule Angular → đổi sang Astro/EmDash; có thể dùng `AGENTS.md` mà template EmDash sinh ra).
+- [ ] Viết lại `README.md`: stack mới, chạy local, viết bài qua admin, deploy.
+- [ ] Redirect nếu đổi URL (giữ `/post/{slug}` thì không cần).
+- [ ] Merge `feat/emdash-migration` → `main` → `release` (lúc này auto-deploy Pages đã tắt) → Worker deploy production.
+- [ ] Sau 1–2 tuần chạy ổn: xóa Pages project `personal-blog`.
+
+---
+
+## 4. Rủi ro & lưu ý
+
+| Rủi ro | Giảm thiểu |
+|---|---|
+| Đổi seed sau khi đã setup **không** đổi schema production | Đổi schema qua admin hoặc `npx emdash schema …`; sync ngược bằng `emdash export-seed` |
+| Xóa field = mất data cột đó | Backup D1 trước mọi thay đổi schema |
+| Mất passkey duy nhất | ≥ 2 passkey, hoặc cấu hình email / Cloudflare Access |
+| Người lạ chiếm admin nếu deploy mà chưa chạy wizard | Chạy wizard ngay sau deploy đầu tiên; hoặc bật Cloudflare Access trước |
+| `worker_loaders` trong template làm deploy lỗi trên Free plan | Bỏ binding + `sandboxRunner` (Phase 1) |
+| Vượt CPU 10ms của Free plan | Cache, giảm query; theo dõi `wrangler tail`; lên Paid nếu cần |
+| Theme bị lệch sau khi port | Copy CSS nguyên văn + visual regression với baseline từ production (mục 2.5) |
+| Cutover lỗi trên domain thật | Giữ Pages project `personal-blog`, rollback bằng cách gắn lại custom domain |
+| Version `@emdash-cms/cloudflare` lệch `emdash` | Luôn upgrade cùng nhau (`npx upgrade-emdash@latest`) |
+| Template/doc của EmDash thay đổi nhanh | Đối chiếu `wrangler.jsonc` sinh ra với docs.emdashcms.com tại thời điểm làm |
+
+## 5. Ước lượng tổng
+
+~5–7 ngày công (phần lớn là port UI ở Phase 3). Content migration gần như không tốn gì vì mới có 1 bài.
+
+## 6. Tham khảo
+
+- EmDash docs – Deploy to Cloudflare: https://docs.emdashcms.com/deployment/cloudflare/
+- Cloudflare Workers – EmDash guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/emdash/
+- Querying content: https://docs.emdashcms.com/guides/querying-content/
+- Schema evolution: https://docs.emdashcms.com/deployment/schema-evolution/
+- Core migrations (CI workflow): https://docs.emdashcms.com/deployment/core-migrations/
+- GitHub: https://github.com/emdash-cms/emdash
+- Nên đọc thêm trước khi làm: `/concepts/collections/`, `/themes/seed-files/`, `/reference/cli/`, `/migration/content-import/`, `/guides/authentication/` trên docs.emdashcms.com

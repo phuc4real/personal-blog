@@ -65,6 +65,10 @@ const published = post.data.publishedAt;
 		<div class="event-body prose prose--post">
 			<PortableText value={post.data.content} />
 		</div>
+
+		<footer class="post-end">
+			<a class="post-end-link" href="/">all posts</a>
+		</footer>
 	</article>
 </PageShell>
 
@@ -72,6 +76,39 @@ const published = post.data.publishedAt;
 	/* From post-detail.component.ts */
 	.event {
 		color: var(--text-white);
+	}
+
+	/* [astro] new: a way back to the list once the post is read, drawn like
+	   the 404 page's buttons. */
+	.post-end {
+		margin-top: var(--space-11);
+		padding-top: var(--space-9);
+		border-top: 1px solid var(--border-purple-soft);
+	}
+
+	.post-end-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: var(--space-3) var(--space-6);
+		border: 1px solid var(--purple-muted);
+		color: var(--purple-text);
+		font-size: var(--text-sm);
+		font-weight: 800;
+		letter-spacing: 0.6px;
+		text-decoration: none;
+		transition: color var(--dur-ambient) var(--ease-atmospheric),
+			background-color var(--dur-ambient) var(--ease-atmospheric),
+			border-color var(--dur-ambient) var(--ease-atmospheric),
+			box-shadow var(--dur-ambient) var(--ease-atmospheric);
+	}
+
+	.post-end-link:hover,
+	.post-end-link:focus-visible {
+		background: var(--neon-magenta);
+		border-color: var(--neon-magenta);
+		color: var(--bg-black);
+		box-shadow: 0 0 12px var(--glow-magenta);
 	}
 
 	/* [astro] new: optional featured image, framed like the rest of the UI */

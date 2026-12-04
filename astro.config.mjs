@@ -48,6 +48,15 @@ export default defineConfig({
 			subsets: ["latin"],
 			fallbacks: ["sans-serif"],
 		},
+		{
+			// Headings. Clipped corners echo the Audiowide glitch logo.
+			provider: fontProviders.google(),
+			name: "Chakra Petch",
+			cssVariable: "--font-chakra",
+			weights: [600, 700],
+			subsets: ["latin", "vietnamese"],
+			fallbacks: ["sans-serif"],
+		},
 	],
 	devToolbar: { enabled: false },
 });

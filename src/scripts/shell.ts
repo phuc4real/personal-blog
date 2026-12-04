@@ -30,15 +30,39 @@ function initThemeToggle(): void {
 	});
 }
 
+/** True when the previous page in this tab was on this site. */
+function cameFromThisSite(): boolean {
+	try {
+		return document.referrer !== "" && new URL(document.referrer).origin === location.origin;
+	} catch {
+		return false;
+	}
+}
+
 function initCorners(): void {
-	document.querySelector("[data-go-back]")?.addEventListener("click", () => history.back());
-	document.querySelector("[data-scroll-top]")?.addEventListener("click", () => {
+	// BACK steps back inside the blog; a visitor who landed here from a search
+	// or a shared link goes to the home page instead of leaving the site.
+	document.querySelector("[data-go-back]")?.addEventListener("click", () => {
+		if (cameFromThisSite() && history.length > 1) history.back();
+		else location.assign("/");
+	});
+
+	const top = document.querySelector<HTMLElement>("[data-scroll-top]");
+	if (!top) return;
+	top.addEventListener("click", () => {
 		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
 	});
+	// TOP only makes sense when there is somewhere to scroll back from.
+	const sync = () => {
+		top.hidden = document.documentElement.scrollHeight <= window.innerHeight * 1.25;
+	};
+	sync();
+	window.addEventListener("resize", sync, { passive: true });
+	window.addEventListener("load", sync, { once: true });
 }
 
-/** Same thresholds as the Angular directive; each element reveals once. */
+/** Each element fades in once, the first time it scrolls into view. */
 function initReveal(): void {
 	const elements = document.querySelectorAll<HTMLElement>(".reveal-on-scroll:not(.is-visible)");
 	if (elements.length === 0) return;
@@ -47,6 +71,16 @@ function initReveal(): void {
 		elements.forEach((el) => el.classList.add("is-visible"));
 		return;
 	}
+
+	// Anything already on screen at load is shown straight away: content
+	// above the fold must never wait for an observer callback.
+	const pending: HTMLElement[] = [];
+	elements.forEach((el) => {
+		const rect = el.getBoundingClientRect();
+		if (rect.top < window.innerHeight && rect.bottom > 0) el.classList.add("is-visible");
+		else pending.push(el);
+	});
+	if (pending.length === 0) return;
 
 	const observer = new IntersectionObserver(
 		(entries) => {
@@ -57,9 +91,9 @@ function initReveal(): void {
 				}
 			}
 		},
-		{ threshold: 0.18, rootMargin: "0px 0px -10% 0px" },
+		{ threshold: 0.1, rootMargin: "0px 0px -5% 0px" },
 	);
-	elements.forEach((el) => observer.observe(el));
+	pending.forEach((el) => observer.observe(el));
 }
 
 export function initShell(): void {

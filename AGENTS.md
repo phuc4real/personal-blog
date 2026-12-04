@@ -1,4 +1,4 @@
-This is **dafuklab.xyz**, phuc le's personal blog: an EmDash site (a CMS built on Astro with a full admin UI), deployed to Cloudflare Workers on the Free plan. The UI is a cyberpunk theme ported verbatim from the earlier Angular version of the blog (git tag `angular-final`).
+This is **dafuklab.xyz**, phuc le's personal blog: an EmDash site (a CMS built on Astro with a full admin UI), deployed to Cloudflare Workers on the Free plan. The UI is a cyberpunk theme ported from the earlier Angular version of the blog (git tag `angular-final`) and refined since.
 
 ## Commands
 
@@ -18,7 +18,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin` locally and `https://da
 
 | File                          | Purpose                                                                                        |
 | ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| `astro.config.mjs`            | Astro config: `emdash()` (D1 + R2), Workers Cache + `routeRules`, Audiowide font, attribute scoping |
+| `astro.config.mjs`            | Astro config: `emdash()` (D1 + R2), Workers Cache + `routeRules`, Audiowide + Chakra Petch fonts, attribute scoping |
 | `wrangler.jsonc`              | Worker `dafuklab` on the `dafuklab.xyz` custom domain, D1/R2/DO bindings, cron                 |
 | `src/worker.ts`               | Worker entry: extends `EmDashWorker`, strips `Server-Timing` on public pages                    |
 | `src/live.config.ts`          | EmDash loader registration (boilerplate -- don't modify)                                       |
@@ -75,7 +75,13 @@ The EmDash docs are available as an MCP server at `https://docs.emdashcms.com/mc
 
 ## Theme rules
 
-- **Keep the cyberpunk theme pixel-identical to the Angular version.** Page styles were copied verbatim; deliberate deviations are marked `[astro]` in comments. The original sources can be read with `git show angular-final:<path>` (paths are in the "Ported verbatim from …" comments).
+- **Keep the cyberpunk theme**: near-black void with a vertical grid, neon magenta + cyan + purple, the Audiowide glitch logo, the framed content column with BACK / TOP corners, lowercase headings. Page styles started as verbatim copies of the Angular version (`git show angular-final:<path>`, see the "Ported verbatim from …" comments); deliberate changes are marked `[astro]`.
+- UI pass of 2026-12-04 (keep these decisions):
+  - Type: headings in **Chakra Petch** (`--font-display`, global `:where(h1…h4)` rule), reading text at `--text-body` (16px; posts 17px). Don't drop reading text back to 14px.
+  - Width: frame 720px, reading column `--content-max` 660px (~70 characters per line).
+  - Colour: `--purple-muted` is for borders only (2.8:1); purple **text** uses `--purple-text`. Light mode deepens `--neon-magenta` / `--accent-cyan` so text passes AA on lavender.
+  - Home shows the welcome banner and one post list: no duplicate "what's new" box or link box repeating the sidebar. Post titles are the links; their hover is the page's one loud effect (logo-style magenta/cyan split).
+  - BACK is hidden on `/` and on phones, and goes to `/` when the visitor arrived from another site. TOP only shows when the page scrolls. Reveal-on-scroll never hides content that is already on screen at load.
 - `scopedStyleStrategy: "attribute"` is intentional: it reproduces Angular's `[_ngcontent]` specificity so page styles beat same-named global classes. Don't switch it back to `where`.
 - CSS bundle order differs between `astro dev` and the production build. When two rules have equal specificity, don't rely on order -- raise specificity (see the `.not-found .title` fix). Check visual changes on a production build (`npm run build && npm run preview`), not only on the dev server.
 - Colours come from the CSS variables at the top of `global.scss` (dark default, `[data-theme="light"]` overrides). Don't hard-code new colours.

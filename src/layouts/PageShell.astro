@@ -120,6 +120,7 @@ const year = new Date().getFullYear();
 			})();
 		</script>
 		<Font cssVariable="--font-audiowide" preload />
+		<Font cssVariable="--font-chakra" />
 		<link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
 		<link rel="alternate" type="application/rss+xml" title={`${site.title} RSS`} href="/rss.xml" />
 		<EmDashHead page={pageCtx} />
@@ -181,7 +182,7 @@ const year = new Date().getFullYear();
 
 				<section class="main" aria-label="Content">
 					<div class="main-frame">
-						<button class="corner corner--top" type="button" data-go-back>BACK</button>
+						{currentPath !== "/" && <button class="corner corner--top" type="button" data-go-back>BACK</button>}
 
 						<main id="main-content" class="content" tabindex="-1">
 							<slot />
@@ -191,7 +192,7 @@ const year = new Date().getFullYear();
 							© {year} phuc4real
 						</footer>
 
-						<button class="corner corner--bottom" type="button" data-scroll-top aria-label="Scroll to top">
+						<button class="corner corner--bottom" type="button" data-scroll-top aria-label="Scroll to top" hidden>
 							▲<br />TOP
 						</button>
 					</div>
@@ -368,7 +369,7 @@ const year = new Date().getFullYear();
 			transform var(--dur-ambient) var(--ease-atmospheric);
 
 		&:hover {
-			color: var(--purple-muted);
+			color: var(--purple-text);
 			transform: translateY(-1px); /* GPU-accelerated */
 		}
 
@@ -383,6 +384,11 @@ const year = new Date().getFullYear();
 
 	.corner--bottom {
 		bottom: var(--space-3);
+	}
+
+	/* [astro] shown by shell.ts only when the page is long enough to scroll */
+	.corner[hidden] {
+		display: none;
 	}
 
 	.right-void {
@@ -457,6 +463,19 @@ const year = new Date().getFullYear();
 		.main-frame {
 			min-height: auto;
 			padding: var(--space-8) var(--space-7) var(--space-12);
+		}
+
+		/* [astro] phones have their own back gesture; the corner button only
+		   covered the first line of content here. */
+		.corner--top {
+			display: none;
+		}
+
+		/* [astro] theme toggle sits beside the logo so the links fit one row */
+		.theme-toggle {
+			position: absolute;
+			top: var(--space-5);
+			right: var(--space-5);
 		}
 
 		.footer {

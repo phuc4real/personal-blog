@@ -96,8 +96,26 @@ function initReveal(): void {
 	pending.forEach((el) => observer.observe(el));
 }
 
+/** Status panel clock: the author's local time (the HTML is cached, so it is filled in here). */
+function initClock(): void {
+	const clock = document.querySelector<HTMLElement>("[data-clock]");
+	if (!clock) return;
+	const format = new Intl.DateTimeFormat("en-GB", {
+		timeZone: "Asia/Ho_Chi_Minh",
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false,
+	});
+	const tick = () => {
+		clock.textContent = format.format(new Date());
+	};
+	tick();
+	setInterval(tick, 30_000);
+}
+
 export function initShell(): void {
 	initThemeToggle();
 	initCorners();
 	initReveal();
+	initClock();
 }

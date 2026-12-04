@@ -7,11 +7,11 @@
  * (angular-final:src/app/shared/page-shell/*). Keep class names in sync with
  * src/styles/global.scss.
  */
-import { getMenuWithCacheHint } from "emdash";
+import { getEmDashCollection, getMenuWithCacheHint } from "emdash";
 import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
 import { Font } from "astro:assets";
-import { SITE_DEFAULTS, getSiteIdentity } from "../lib/site";
+import { SITE_DEFAULTS, formatDate, getSiteIdentity } from "../lib/site";
 import "../styles/global.scss";
 
 interface Props {
@@ -65,6 +65,15 @@ const navItems: NavItem[] =
 				target: item.target ?? undefined,
 			}))
 		: FALLBACK_NAV;
+
+// Status panel (right column): the newest post. Its cache hint means a new
+// post purges every page that shows it.
+const latestResult = await getEmDashCollection("posts", {
+	orderBy: { published_at: "desc" },
+	limit: 1,
+});
+if (Astro.cache?.enabled && !latestResult.error) Astro.cache.set(latestResult.cacheHint);
+const latestPost = latestResult.entries[0];
 
 const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
 
@@ -199,9 +208,37 @@ const year = new Date().getFullYear();
 					</div>
 				</section>
 
-				<div class="right-void" aria-hidden="true"></div>
+				<aside class="right-void" aria-label="Site status">
+					<div class="hud">
+						<dl class="hud-list">
+							<div class="hud-row">
+								<dt>local time</dt>
+								<dd><span data-clock>--:--</span> ICT</dd>
+							</div>
+							{
+								latestPost && (
+									<div class="hud-row">
+										<dt>last post</dt>
+										<dd>
+											<a class="hud-link" href={`/post/${latestPost.id}`}>
+												{formatDate(latestPost.data.publishedAt, site.timeZone)}
+											</a>
+										</dd>
+									</div>
+								)
+							}
+							<div class="hud-row">
+								<dt>feed</dt>
+								<dd><a class="hud-link" href="/rss.xml">rss.xml</a></dd>
+							</div>
+						</dl>
+						<p class="hud-kanji" lang="ja" aria-hidden="true">実験室</p>
+					</div>
+				</aside>
 			</div>
 		</div>
+
+		<div class="skyline" aria-hidden="true"></div>
 
 		<EmDashBodyEnd page={pageCtx} />
 	</body>
@@ -233,13 +270,17 @@ const year = new Date().getFullYear();
 	}
 
 	.shell {
-		background: var(--bg-black);
+		/* [astro] transparent so the fixed skyline shows in the voids; the
+		   reading column (.main) keeps a solid background. */
+		background: transparent;
 		color: var(--text-white);
 		display: flex;
 		justify-content: center;
 	}
 
 	.shell-inner {
+		position: relative;
+		z-index: 1;
 		width: min(var(--shell-max), 100%);
 		display: grid;
 		grid-template-columns: var(--sidebar-width) var(--frame-width) 1fr;
@@ -324,6 +365,7 @@ const year = new Date().getFullYear();
 
 	.main {
 		position: relative;
+		background-color: var(--bg-page);
 		border-left: var(--frame-border-strong) solid var(--frame-border);
 		border-right: var(--frame-border-strong) solid var(--frame-border);
 	}
@@ -457,13 +499,109 @@ const year = new Date().getFullYear();
 		border-left: 1px solid var(--divider);
 	}
 
+	/* [astro] Status panel: real readings in the HUD's voice, then the lab's
+	   name as an unlit neon sign that the skyline passes in front of. */
+	.hud {
+		position: sticky;
+		top: 0;
+		padding: var(--space-11) var(--space-6) 0 var(--space-8);
+		font-family: var(--font-terminal);
+		font-size: var(--text-sm);
+	}
+
+	.hud-list {
+		display: grid;
+		gap: var(--space-2);
+		padding-left: var(--space-4);
+		border-left: 1px solid color-mix(in srgb, var(--neon-yellow) 50%, transparent);
+	}
+
+	.hud-row {
+		display: grid;
+		gap: 2px;
+
+		dt {
+			color: var(--text-meta);
+		}
+
+		dd {
+			color: var(--text-white);
+		}
+	}
+
+	.hud-link {
+		color: var(--accent-cyan);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+
+		&:hover,
+		&:focus-visible {
+			background: var(--accent-cyan);
+			color: var(--bg-page);
+			text-decoration: none;
+		}
+	}
+
+	.hud-kanji {
+		margin: var(--space-11) 0 0 var(--space-4);
+		writing-mode: vertical-rl;
+		font-family: "Yu Gothic", "YuGothic", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Microsoft YaHei", sans-serif;
+		font-size: 96px;
+		font-weight: 700;
+		line-height: 1;
+		letter-spacing: 8px;
+		color: transparent;
+		-webkit-text-stroke: 1px color-mix(in srgb, var(--neon-magenta) 45%, var(--bg-page));
+		user-select: none;
+	}
+
+	/* [astro] below ~180px of column the panel and the sign get cut off */
+	@media (max-width: 1120px) {
+		.hud {
+			display: none;
+		}
+	}
+
+	/* [astro] Dystopian skyline across the bottom of the voids: two static
+	   SVG masks tinted with theme colours (blocks, then a few lit windows). */
+	.skyline {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 240px;
+		z-index: 0;
+		pointer-events: none;
+
+		&::before,
+		&::after {
+			content: "";
+			position: absolute;
+			inset: 0;
+			-webkit-mask: url("/assets/skyline.svg") repeat-x left bottom / auto 100%;
+			mask: url("/assets/skyline.svg") repeat-x left bottom / auto 100%;
+		}
+
+		&::before {
+			background: linear-gradient(180deg, color-mix(in srgb, var(--purple-muted) 14%, var(--bg-page)), color-mix(in srgb, var(--purple-muted) 26%, var(--bg-page)));
+		}
+
+		&::after {
+			-webkit-mask-image: url("/assets/skyline-windows.svg");
+			mask-image: url("/assets/skyline-windows.svg");
+			background: linear-gradient(90deg, var(--neon-magenta), var(--accent-cyan) 35%, var(--neon-yellow) 60%, var(--neon-magenta));
+			opacity: 0.6;
+		}
+	}
+
 	@media (max-width: 980px) {
 		.shell-inner {
 			width: 100%;
 			grid-template-columns: minmax(180px, 200px) minmax(0, 1fr);
 		}
 
-		.right-void {
+		.right-void,
+		.skyline {
 			display: none;
 		}
 

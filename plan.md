@@ -380,18 +380,18 @@ Phần dưới là kế hoạch gốc, giữ lại để tham khảo.
 
 **Còn lại:**
 
-- [ ] Media: cấu hình `publicUrl` cho R2 (custom domain cho bucket) để ảnh serve thẳng từ R2.
 - [ ] Theo dõi: `wrangler tail`, `npx emdash doctor`, Workers Analytics; để ý limit Free plan (100k request/ngày, CPU 10ms, D1 5M rows read/ngày).
 - [ ] Visual regression tự động phải chạy trên **bản build production** (`npm run build && wrangler dev` hoặc preview), không chỉ dev server: thứ tự CSS khác nhau giữa hai chế độ.
 
-### Phase 7 – Cleanup & cutover (~0.5 ngày)
+### Phase 7 – Cleanup ✅ (2026-12-04)
 
-- [ ] Xóa `legacy/`, `angular.json`, `tsconfig.app.json`, `tsconfig.spec.json`, các deps Angular, `http-server`.
-- [ ] Cập nhật `.vscode/` (launch/tasks), `.github/copilot-instructions.md` (đang toàn rule Angular → đổi sang Astro/EmDash; có thể dùng `AGENTS.md` mà template EmDash sinh ra).
-- [ ] Viết lại `README.md`: stack mới, chạy local, viết bài qua admin, deploy.
-- [ ] Redirect nếu đổi URL (giữ `/post/{slug}` thì không cần).
-- [ ] Merge `feat/emdash-migration` → `main` → `release` (lúc này auto-deploy Pages đã tắt) → Worker deploy production.
-- [ ] Sau 1–2 tuần chạy ổn: xóa Pages project `personal-blog`.
+- [x] Xoá `legacy/` (toàn bộ app Angular, kèm `angular.json`, các `tsconfig.*`, deps Angular). Code cũ vẫn xem được bằng `git show angular-final:<path>`; comment "Ported verbatim from …" trong `src/` đã trỏ sang cú pháp này.
+- [x] `.vscode/` (launch/tasks/extensions) chuyển sang Astro; `.github/copilot-instructions.md` trỏ về `AGENTS.md`.
+- [x] `AGENTS.md` viết lại theo site thật (thay phần mô tả template mặc định của EmDash): file chính, rule cache, rule theme, môi trường và bài học `routes` của preview.
+- [x] `README.md` viết lại: stack, chạy local, viết bài, deploy, rollback.
+- [x] Redirect: không cần (giữ nguyên `/post/{slug}`, `/about`, `/project`, `/contact`).
+- [x] Merge vào `main` → `release` (Bước 5.4); Pages project đã xoá; nhánh `feat/emdash-migration` xoá sau khi merge bước dọn dẹp này.
+- Bỏ: custom domain cho R2 (`publicUrl`). Ảnh đã đi qua Workers Cache, bucket giữ private (ảnh của bài nháp không lộ). Xem lại nếu traffic ảnh lớn; nên làm trước khi có nhiều ảnh vì URL ảnh có thể nằm trong nội dung.
 
 ---
 

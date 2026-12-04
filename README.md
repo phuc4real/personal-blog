@@ -1,141 +1,86 @@
-# Personal Blog
+# phuc le's blog
 
-A minimal, cyberpunk-themed personal blog built with Angular 19+. Features markdown-based posts, dark/light mode toggle, and optimized performance.
+Source of [dafuklab.xyz](https://dafuklab.xyz): a small personal blog with a cyberpunk look (neon magenta on black, glitch logo, scanlines, light mode included).
 
-## Features
+Posts, pages and projects are written in a CMS admin, so publishing doesn't need a code change or a deploy.
 
-- 🎨 **Cyberpunk aesthetic** with neon magenta accents and grid backgrounds
-- 🌓 **Dark/Light mode** toggle with localStorage persistence
-- 📝 **Markdown-based posts** - Write content in `.md` files
-- ⚡ **Performance optimized** - Minified JS/CSS, lazy loading, and code splitting
-- 📱 **Responsive design** - Works on desktop, tablet, and mobile
-- 🎯 **Zero dependencies** for content management
-- 🚀 **Fast builds** - Production bundle ~60 KB (gzipped)
+## Stack
 
-## Tech Stack
+- [Astro](https://astro.build) 7, server-rendered
+- [EmDash](https://docs.emdashcms.com) CMS: admin UI, Portable Text, drafts, revisions, scheduling, search, SEO, sitemap, RSS
+- Cloudflare Workers (Free plan):
+  - D1 for content
+  - R2 for media
+  - KV for sessions
+  - Workers Cache in front of the pages
+- Cloudflare Access in front of the admin
 
-- **Framework**: Angular 19+ (standalone components)
-- **Language**: TypeScript
-- **Styling**: SCSS with CSS custom properties
-- **Build**: Angular CLI with esbuild
-- **State**: Angular Signals
-- **Routing**: Angular Router with lazy loading
+The theme was ported verbatim from the earlier Angular version of the blog. That version is kept at the git tag [`angular-final`](../../tree/angular-final).
 
-## Getting Started
+## Running locally
 
-### Prerequisites
-
-- Node.js 18+ and npm 10+
-
-### Installation
+Requires Node.js 22.23 or later (Astro 7).
 
 ```bash
-# Install dependencies
 npm install
+npm run dev
 ```
 
-### Development
+The dev server runs on http://localhost:4321. It uses a local D1 database and a local R2 bucket under `.wrangler/state`.
+
+Open http://localhost:4321/_emdash/admin. The first time, the setup wizard runs: choose to load the sample content (it comes from `seed/seed.json`), then create a passkey.
+
+`.env` must contain `EMDASH_ENCRYPTION_KEY`. Generate one with `npx emdash secrets generate`.
+
+## Writing
+
+Everything is done in the admin at `https://dafuklab.xyz/_emdash/admin`.
+
+| What | Where in the admin | Shows up at |
+| --- | --- | --- |
+| Posts | Posts | `/` and `/post/<slug>` |
+| Pages | Pages | `/<slug>`, e.g. `/about` |
+| Projects | Projects | `/project` |
+| Sidebar links | Menus → primary | The sidebar |
+| Site title, tagline | Settings | Page titles, RSS |
+
+Publishing purges the cached pages it affects right away.
+
+## Deploying
+
+| Environment | URL | How it is deployed |
+| --- | --- | --- |
+| Production | https://dafuklab.xyz | Push or merge to `release`. Workers Builds builds and deploys it. |
+| Preview | https://dafuklab-preview.df68.workers.dev | `npm run deploy:preview`, by hand. Has its own database and bucket, and is hidden from search engines. |
+
+To roll back code, open the dashboard → Workers → `dafuklab` → Deployments, or run `npx wrangler rollback`. Content is not affected by a rollback.
+
+Other commands:
 
 ```bash
-# Start dev server at http://localhost:4200
-npm start
+npm run typecheck        # astro check
+npm run build            # production build into dist/
+npx emdash types         # regenerate collection types from a running site
 ```
 
-### Production Build
-
-```bash
-# Build optimized production bundle
-npm run build:prod
-
-# Preview production build locally
-npm run preview:prod
-```
-
-## Adding New Posts
-
-1. **Create a markdown file** in `public/posts/`:
-
-```markdown
----
-title: Your Post Title
-dateKey: "20260105"
----
-
-Your content here in markdown format.
-
-Support for multiple paragraphs.
-```
-
-2. **Add entry to index** in `public/posts/index.json`:
-
-```json
-{
-  "slug": "your-post-slug",
-  "title": "Your Post Title",
-  "dateKey": "20260105",
-  "preview": "First line of your post for the home page preview."
-}
-```
-
-3. **Done!** Rebuild and the post appears automatically.
-
-## Project Structure
+## Project layout
 
 ```
-├── public/
-│   ├── posts/              # Markdown blog posts
-│   │   ├── index.json      # Post metadata
-│   │   └── *.md            # Individual posts
-│   └── assets/             # Static assets
-├── src/
-│   ├── app/
-│   │   ├── pages/          # Route components
-│   │   │   ├── home/
-│   │   │   ├── about/
-│   │   │   ├── contact/
-│   │   │   ├── project/
-│   │   │   └── post-detail/
-│   │   └── shared/         # Shared components & services
-│   │       ├── page-shell/
-│   │       ├── services/
-│   │       └── utils/
-│   ├── styles.scss         # Global styles
-│   └── index.html
-└── angular.json            # Build configuration
+src/
+  layouts/PageShell.astro   sidebar, content frame, footer; the only layout
+  pages/                    index, post/[slug], [slug], project, contact, 404, rss.xml
+  styles/global.scss        theme variables, backgrounds, animations, rich-text styles
+  scripts/shell.ts          theme toggle, BACK / TOP, reveal on scroll
+  lib/                      site settings, date format, reveal helper
+  worker.ts                 Worker entry (EmDash + header clean-up)
+seed/seed.json              schema and initial content for a new database
+wrangler.jsonc              production and preview Workers
 ```
 
-## Build Optimizations
+`AGENTS.md` has the detailed rules for working on the code: caching, theme, environments.
 
-- **Minification**: JS, CSS, and HTML compressed
-- **Tree-shaking**: Unused code eliminated
-- **Code splitting**: Lazy-loaded routes
-- **Critical CSS**: Inlined for instant render
-- **Font inlining**: Zero font requests
-- **License extraction**: Separate file for smaller bundles
-
-## Customization
-
-### Theme Colors
-
-Edit CSS custom properties in `src/styles.scss`:
-
-```scss
-:root {
-  --neon-magenta: #ff00ff;
-  --bg-black: #000000;
-  --text-white: #ffffff;
-  // ... more variables
-}
-```
-
-### Navigation
-
-Update routes in `src/app/app.routes.ts` and navigation links in `src/app/shared/page-shell/page-shell.component.html`.
+`plan.md` is the log of the migration from Angular to EmDash.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## Author
-
-Built with Angular and cyberpunk vibes.
+[MIT](LICENSE)

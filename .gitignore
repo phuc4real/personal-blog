@@ -35,11 +35,6 @@ npm-debug.log*
 .history/*
 .github/skills/*
 
-# Legacy Angular app build artifacts
-legacy/node_modules/
-legacy/dist/
-legacy/.angular/
-
 # Visual regression output
 test-results/
 playwright-report/

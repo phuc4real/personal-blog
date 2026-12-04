@@ -29,12 +29,13 @@
     "@astrojs/check": "^0.9.10",
     "@cloudflare/workers-types": "^5.20260820.1",
     "cross-env": "^10.1.0",
-    "lightningcss": "^1.33.0",
+    "sass": "^1.108.2",
     "wrangler": "^4.135.0"
   },
   "allowScripts": {
     "workerd@1.20261129.1": true,
     "workerd@1.20261201.1": true,
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "@parcel/watcher": false
   }
 }

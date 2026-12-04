@@ -3,25 +3,18 @@ import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
 import { defineConfig, fontProviders } from "astro/config";
 import emdash from "emdash/astro";
-import { Features } from "lightningcss";
 
 export default defineConfig({
+	site: "https://dafuklab.xyz",
 	output: "server",
+	// Scope component styles with an attribute selector, like Angular's emulated
+	// encapsulation ([_ngcontent-*]), so page styles keep beating same-named
+	// global classes (.empty-state, .empty-title, ...) exactly as before.
+	scopedStyleStrategy: "attribute",
 	adapter: cloudflare(),
 	image: {
 		layout: "constrained",
 		responsiveStyles: true,
-	},
-	vite: {
-		css: {
-			// Keep light-dark() native so the footer theme switcher works in
-			// production. For older browsers, Lightning CSS otherwise rewrites
-			// it into variables that follow only prefers-color-scheme, which the
-			// :root.light / :root.dark color-scheme rules in Base.astro can't
-			// reach. Browsers without light-dark() get the light fallback in
-			// tokens.css.
-			lightningcss: { exclude: Features.LightDark },
-		},
 	},
 	integrations: [
 		react(),
@@ -32,18 +25,14 @@ export default defineConfig({
 	],
 	fonts: [
 		{
+			// Logo font (the glitch "PHUC LE" mark). Self-hosted by Astro at build
+			// time, so the site no longer calls fonts.googleapis.com.
 			provider: fontProviders.google(),
-			name: "Inter",
-			cssVariable: "--font-body",
-			weights: [400, 500, 600, 700],
+			name: "Audiowide",
+			cssVariable: "--font-audiowide",
+			weights: [400],
+			subsets: ["latin"],
 			fallbacks: ["sans-serif"],
-		},
-		{
-			provider: fontProviders.google(),
-			name: "JetBrains Mono",
-			cssVariable: "--font-mono",
-			weights: [400, 500],
-			fallbacks: ["monospace"],
 		},
 	],
 	devToolbar: { enabled: false },

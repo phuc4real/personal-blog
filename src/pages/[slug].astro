@@ -1,0 +1,86 @@
+---
+/**
+ * CMS pages at /{slug} (e.g. /about), from the "pages" collection.
+ * Styled like the Angular about.component.ts. Static routes (/project,
+ * /contact, /404, /rss.xml) take precedence over this dynamic route.
+ */
+import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import { PortableText } from "emdash/ui";
+import PageShell from "../layouts/PageShell.astro";
+import { getSiteIdentity, isoDate, pageTitle } from "../lib/site";
+import { reveal } from "../lib/reveal";
+
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) return Astro.rewrite("/404");
+
+const { entry: page, error, cacheHint } = await getEmDashEntry("pages", slug);
+if (error) throw error;
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+if (!page) return Astro.rewrite("/404");
+
+const site = await getSiteIdentity();
+const seo = getSeoMeta(page, {
+	siteTitle: site.title,
+	siteUrl: Astro.url.origin,
+	path: Astro.url.pathname.replace(/\/$/, ""),
+});
+
+// Titles in the CMS are lowercase ("about me"); the tab title keeps the old "About | phuc le".
+const tabTitle = slug.charAt(0).toUpperCase() + slug.slice(1).replace(/-/g, " ");
+const updated = isoDate(page.data.updatedAt, site.timeZone);
+---
+
+<PageShell
+	title={pageTitle(tabTitle)}
+	pageTitle={seo.ogTitle}
+	description={seo.description}
+	canonical={seo.canonical}
+	robots={seo.robots}
+	modifiedTime={page.data.updatedAt?.toISOString()}
+	content={{ collection: "pages", id: page.data.id, slug }}
+>
+	<article class="page">
+		<h1 class="title reveal-on-scroll">{page.data.title}</h1>
+
+		<div class="body prose reveal-on-scroll" style={reveal(70, "20px")}>
+			<PortableText value={page.data.content} />
+		</div>
+
+		{updated && <p class="text dim reveal-on-scroll" style={reveal(240)}>Last updated: {updated}</p>}
+	</article>
+</PageShell>
+
+<style lang="scss">
+	/* From about.component.ts. Rich text (p, h2, ul, li, strong) is styled by
+	   .prose in global.scss with the same values as .text/.subtitle/.list/.item. */
+	.page {
+		max-width: var(--content-max);
+	}
+
+	.title {
+		font-size: clamp(1.75rem, 4vw + 1rem, 2.125rem);
+		font-weight: 950;
+		color: var(--neon-magenta);
+		margin: 0 0 var(--space-7);
+		letter-spacing: 0.8px;
+		line-height: 1.2;
+	}
+
+	.text {
+		font-size: var(--text-sm);
+		line-height: 1.9;
+		color: var(--text-magenta-medium);
+		margin: 0 0 var(--space-5);
+		overflow-wrap: break-word;
+		word-wrap: break-word;
+	}
+
+	.text.dim {
+		color: var(--text-dim);
+	}
+
+	/* The old about page had no gap between the list and "Last updated". */
+	.body > :global(:last-child) {
+		margin-bottom: 0;
+	}
+</style>

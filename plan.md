@@ -214,46 +214,45 @@ Schema + nội dung nằm trong **`seed/seed.json`** (đã validate bằng `npx 
 - Link *dev bypass* `/_emdash/api/setup/dev-bypass?redirect=/_emdash/admin` tạo admin giả và nạp seed (kèm nội dung), không cần passkey. Chỉ có ở dev.
 - Muốn nạp lại seed thì phải **tắt hẳn dev server** rồi xoá `.wrangler/state`. Trên Windows, dừng `npm run dev` không tự tắt `workerd`, nên tiến trình đó vẫn giữ file DB: phải kill cả cây tiến trình (`taskkill /PID <pid> /T /F`).
 
-### Phase 3 – Port giao diện sang Astro (~2–3 ngày)
+### Phase 3 – Port giao diện sang Astro ✅
 
-Map component:
-
-| Angular | Astro |
+| Angular (`legacy/`) | Astro |
 |---|---|
-| `page-shell.component.{html,scss,ts}` | `src/layouts/PageShell.astro` (+ `<script>` cho theme toggle, back, scroll-to-top) |
-| `styles.scss` | `src/styles/global.scss` (import trong layout; Astro hỗ trợ SCSS khi cài `sass`) |
-| `reveal-on-scroll.directive.ts` | `src/scripts/reveal.ts` – 1 IntersectionObserver cho mọi `[data-reveal]`, delay/distance qua `style="--reveal-delay:…"` |
+| `page-shell.component.{html,scss,ts}` | `src/layouts/PageShell.astro` (markup + SCSS nguyên văn) + `src/scripts/shell.ts` (theme, BACK, TOP) |
+| `styles.scss` | `src/styles/global.scss` (copy nguyên văn, chỗ sửa đánh dấu `[astro]`) |
+| `reveal-on-scroll.directive.ts` | `src/scripts/shell.ts` (`initReveal`) + `src/lib/reveal.ts` (`style={reveal(delay, distance)}`) |
 | `home.component.ts` | `src/pages/index.astro` |
-| `post-detail.component.ts` | `src/pages/post/[slug].astro` |
-| `project.component.ts` | `src/pages/project.astro` |
-| `about.component.ts` | `src/pages/about.astro` |
-| `contact.component.ts` | `src/pages/contact.astro` |
-| `not-found.component.ts` | `src/pages/404.astro` |
-| `blog.service.ts`, `utils/markdown.ts` | **Xóa** – thay bằng `getEmDashCollection` / `getEmDashEntry` |
+| `post-detail.component.ts` | `src/pages/post/[slug].astro` (render Portable Text) |
+| `about.component.ts` | `src/pages/[slug].astro` (mọi page trong collection `pages`, gồm `/about`) |
+| `project.component.ts` | `src/pages/project.astro` (từ collection `projects`, sort theo `sort_order`) |
+| `contact.component.ts` | `src/pages/contact.astro` (tĩnh) |
+| `not-found.component.ts` | `src/pages/404.astro` (status 404 thật, `noindex`) |
+| `blog.service.ts`, `utils/markdown.ts` | Xoá. Thay bằng `getEmDashCollection` / `getEmDashEntry` |
+| — | `src/pages/rss.xml.ts` (từ template, link sang `/post/…`) |
 
-Chi tiết:
+Toàn bộ UI mẫu của template (`Base.astro`, `components/`, `styles/`, `utils/`, trang `/posts`, `/pages`, `/category`, `/tag`, `/search`) đã xoá.
 
-- [ ] **Layout**: đưa `<head>` từ `src/index.html` vào `PageShell.astro`; thêm `getSeoMeta()` cho title/description/OG theo từng page; giữ font Audiowide (cân nhắc self-host để bỏ request tới Google Fonts).
-- [ ] **Chống FOUC theme**: inline script trong `<head>` (`is:inline`) đọc `localStorage.theme` và set `data-theme` **trước khi paint**.
-- [ ] **Home**:
-  ```astro
-  ---
-  import { getEmDashCollection } from 'emdash';
-  const { entries: posts, error, cacheHint } = await getEmDashCollection('posts', {
-    orderBy: { published_at: 'desc' }, limit: 20,
-  });
-  if (error) throw error;
-  if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
-  const topPosts = posts.slice(0, 3);
-  ---
-  ```
-  Welcome banner (dismiss bằng localStorage) → giữ bằng script nhỏ, banner mặc định `hidden` để tránh nháy. Dùng **cùng một hàm format ngày** cho "what's new" và danh sách post.
-- [ ] **Post detail**: `getEmDashEntry('posts', decodeSlug(Astro.params.slug))`; không có → `Astro.rewrite('/404')` (đặt `cacheHint` trước). Render body bằng `<PortableText value={post.data.content} />` từ `emdash/ui`; style lại heading/list/code/link/blockquote theo theme cyberpunk.
-- [ ] **Loading/error states** client-side không còn cần (SSR) → bỏ; lỗi server do `500.astro`/error page xử lý.
-- [ ] **Contact**: obfuscate email (ghép chuỗi bằng JS hoặc dùng form + Turnstile sau này).
-- [ ] **Footer**: năm động `new Date().getFullYear()`.
-- [ ] Bỏ `<base href="/">`, `routerLink` → `<a href>` thường; `routerLinkActive` → so sánh `Astro.url.pathname`.
-- [ ] Kiểm tra accessibility (axe) và `prefers-reduced-motion` như bản cũ.
+**Quyết định kỹ thuật để giữ theme y hệt:**
+
+- `scopedStyleStrategy: "attribute"` trong `astro.config.mjs`: scope style bằng attribute giống `[_ngcontent-*]` của Angular, nên style của trang vẫn thắng class global trùng tên (`.empty-state`, `.empty-title`…) như cũ. (Mặc định Astro dùng `:where()`, không cộng specificity, sẽ làm lệch.)
+- Reveal-on-scroll chỉ ẩn phần tử khi có JS (`:where(html.js) .reveal-on-scroll`). `:where()` giữ specificity như bản gốc (nếu không, `.is-visible { opacity: 1 }` sẽ đè `opacity: 0.8` của số 404).
+- Rich text (`.prose` trong `global.scss`) tái dùng giá trị của about `.text/.subtitle/.list/.item`, project `.link`, contact `.table`. Khối code của EmDash có style scoped riêng nên rule dùng `.prose.prose` để thắng mà không cần `!important`.
+- Font Audiowide được Astro tự host (`fonts` trong `astro.config.mjs`, preload 1 file woff2 latin). Không còn request tới Google Fonts.
+
+**Đã sửa các vấn đề ở mục 1.2:** markdown/rich text render thật (1); metadata không còn lặp (2); title/description/OG theo từng trang qua `getSeoMeta` + `EmDashHead` (3); 404 status thật, URL không bị đổi (4); ngày thống nhất `YYYY.MM.DD` theo giờ VN, list sort theo `published_at` (5); theme áp dụng trước khi paint, hết nháy (6); năm footer động, menu sidebar sửa được trong admin, "Last updated" của page lấy từ CMS (7); email ở contact không còn nằm nguyên văn trong HTML (8).
+
+**Kiểm chứng (2026-12-04), so với https://dafuklab.xyz trong Chrome:** đo vị trí, kích thước, màu, font, opacity của mọi phần tử có chữ, ở 1440px và 375px, dark và light.
+
+- Trang chủ, contact, 404, light mode (about), mobile (`/`, `/about`, `/contact`, 404): **khớp từng pixel**, chỉ khác ở các chỗ cố ý đổi.
+- Khác biệt cố ý: ngày "what's new" `20260105` → `2026.01.05`; mô tả project mới dài hơn (3 dòng); "Last updated" của about lấy từ `updatedAt`; body bài viết là rich text.
+- Tương tác: theme toggle + lưu localStorage + không nháy khi reload; dismiss banner; BACK/TOP; email ghép đúng `mailto:`; sidebar sticky ở mobile, không tràn ngang.
+- `astro check`: 0 lỗi. `npm run build` + `wrangler deploy --dry-run` OK.
+
+**Còn lại (làm cùng Phase 6):**
+
+- [ ] Chạy axe (accessibility) trên các trang.
+- [ ] Viết test visual regression tự động (Playwright) thay cho bước so tay ở trên, nếu muốn giữ về lâu dài.
+- Ghi chú: `public/assets/icon.svg` có `@import` Google Fonts bên trong (có từ bản cũ). Trình duyệt không tải tài nguyên ngoài trong favicon SVG nên vô hại.
 
 ### Phase 4 – Migrate content ✅ (gộp vào seed)
 

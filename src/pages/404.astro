@@ -39,6 +39,12 @@ Astro.response.status = 404;
 		margin: 0 0 var(--space-6);
 		letter-spacing: 2px;
 		line-height: 1;
+	}
+
+	/* [astro] Same specificity as `.reveal-on-scroll.is-visible { opacity: 1 }`
+	   would leave the winner to CSS bundle order (dev and prod differ), so the
+	   ancestor makes this rule win everywhere, as it did in Angular. */
+	.not-found .title {
 		opacity: 0.8;
 	}
 

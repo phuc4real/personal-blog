@@ -31,10 +31,11 @@
 	"triggers": {
 		"crons": ["* * * * *"],
 	},
-	// Custom domain is added at cutover (plan.md, Phase 5.2), after
-	// dafuklab.xyz has been removed from the Pages project "personal-blog":
-	// "routes": [{ "pattern": "dafuklab.xyz", "custom_domain": true }],
-	// "vars": { "EMDASH_SITE_URL": "https://dafuklab.xyz" },
+	// Production custom domain. Before the first deploy with this route,
+	// dafuklab.xyz had to be removed from the Pages project "personal-blog"
+	// (and its CNAME deleted), see plan.md Phase 5.3.
+	"routes": [{ "pattern": "dafuklab.xyz", "custom_domain": true }],
+	"vars": { "EMDASH_SITE_URL": "https://dafuklab.xyz" },
 
 	"env": {
 		// Test environment on workers.dev with its own data.

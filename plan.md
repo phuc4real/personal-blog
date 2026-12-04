@@ -297,7 +297,19 @@ npx wrangler deploy --secrets-file <file tạm>.json
 - [x] Kiểm tra: `/`, `/post/hello-world`, `/about`, `/project`, `/contact`, `/rss.xml` → 200; path sai → 404; admin đòi đăng nhập; ngày hiện `2026.01.05` ở home, bài viết, RSS.
 - Lần sau chỉ cần `npm run deploy:preview` (secret giữ nguyên giữa các lần deploy).
 
-**Bước 5.2 – Chuẩn bị production:**
+**Bước 5.2 + 5.3 – Production + cutover ✅ (2026-12-04)** → https://dafuklab.xyz
+
+- [x] `wrangler.jsonc`: bật `routes` (custom domain `dafuklab.xyz`) + `vars.EMDASH_SITE_URL` ở top-level (preview không kế thừa).
+- [x] Cloudflare Access chặn `/_emdash/admin*` (team `phuc4real.cloudflareaccess.com`), bật **trước** khi deploy, nên không ai chen vào wizard được.
+- [x] Gỡ `dafuklab.xyz` khỏi Pages project `personal-blog` + xoá CNAME, rồi `npx wrangler deploy --secrets-file …` (key production mới, file tạm đã xoá). Deploy tự tạo KV `dafuklab-session`, D1 `dafuklab`, R2 `dafuklab-media`, gắn custom domain.
+- [x] Wizard trên domain thật (nội dung từ seed, passkey), lùi ngày `hello-world` về 2026-01-05.
+- [x] Kiểm tra: mọi route 200, path sai → 404 thật, canonical/`og:url` = `https://dafuklab.xyz/…`, RSS đúng ngày. So với bản Angular (vẫn còn ở `personal-blog-9u2.pages.dev`): chỉ khác ở các chỗ cố ý đổi.
+- [x] Sửa sau khi lên production: số "404" bị đậm 1.0 thay vì 0.8 vì **thứ tự CSS khi build production khác lúc dev** (hai rule cùng specificity). Đã tăng specificity cho rule đó, redeploy.
+- `www.dafuklab.xyz` không có DNS (bản cũ cũng không). Muốn có thì thêm route custom domain `www` + redirect về apex.
+
+Phần dưới là kế hoạch gốc, giữ lại để tham khảo.
+
+**Bước 5.2 – Chuẩn bị production (kế hoạch gốc):**
 
 ```jsonc
 // wrangler.jsonc (top-level = production)
@@ -347,6 +359,8 @@ npx wrangler deploy --secrets-file <file tạm>.json
 - [ ] Theo dõi: `wrangler tail`, `npx emdash doctor`, Workers Analytics; để ý limit Free plan (100k request/ngày, CPU 10ms, D1 5M rows read/ngày).
 - [ ] Backup: lịch `wrangler d1 export dafuklab --remote --output backup.sql` (cron GitHub Action hàng tuần, lưu artifact) + `npx emdash site export`.
 - [ ] Lighthouse / web-perf so với bản Angular.
+- [ ] Response đang trả header `Server-Timing` (thời gian query DB, số query, cache hit/miss) ra public. Không nguy hiểm nhưng lộ chi tiết nội bộ: xem cách tắt trong config EmDash/Astro.
+- [ ] Visual regression tự động phải chạy trên **bản build production** (`npm run build && wrangler dev` hoặc preview), không chỉ dev server: thứ tự CSS khác nhau giữa hai chế độ.
 
 ### Phase 7 – Cleanup & cutover (~0.5 ngày)
 

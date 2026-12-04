@@ -350,6 +350,19 @@ Phần dưới là kế hoạch gốc, giữ lại để tham khảo.
 - **100k request/ngày**, **D1 5M rows read/ngày**, **KV 1.000 writes/ngày** (session admin dùng KV, nên đủ cho 1 người).
 - **Cron trigger** `* * * * *` (scheduled publishing) vẫn dùng được trên Free.
 
+**Bước 5.4 – CI/CD ✅ (2026-12-04)**
+
+- [x] Merge `feat/emdash-migration` → `main` → `release` (`1678a36`), push lên GitHub.
+- [x] Tắt auto-deploy của Pages project `personal-blog` (production + preview) và huỷ các build bị xếp hàng do lần push merge. Bản Angular vẫn ở `personal-blog-9u2.pages.dev` để rollback.
+- [x] Workers Builds trên Worker `dafuklab`: repo `phuc4real/personal-blog`, branch `release`, build `npm run build`, deploy `npx wrangler deploy`, tắt build cho nhánh khác.
+
+**Cách deploy hằng ngày:**
+
+- Code: merge vào `release` → Workers Builds tự build + deploy production.
+- Nội dung: viết trong `https://dafuklab.xyz/_emdash/admin`, không cần deploy.
+- Preview: `npm run deploy:preview` (deploy tay lên `dafuklab-preview.df68.workers.dev`, DB riêng).
+- Rollback code: dashboard → Worker `dafuklab` → Deployments → chọn version cũ, hoặc `npx wrangler rollback`.
+
 ### Phase 6 – SEO, hiệu năng, vận hành (~0.5 ngày)
 
 - [ ] `sitemap.xml` và `rss.xml` (Astro endpoint dùng `getEmDashCollection('posts')`).

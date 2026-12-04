@@ -372,13 +372,16 @@ Phần dưới là kế hoạch gốc, giữ lại để tham khảo.
 - [x] `Server-Timing` bị gỡ khỏi trang public: `src/worker.ts` kế thừa `EmDashWorker` và xoá header (giữ cho `/_emdash/`).
 - [x] **Sự cố + sửa:** `routes` ở top-level **được kế thừa** sang `env.preview` (khác với bindings/vars). Hai lần `deploy:preview` lúc 14:28–14:30 UTC đã chuyển custom domain `dafuklab.xyz` sang Worker `dafuklab-preview` (~5 phút site đọc DB preview, nội dung giống nhau, admin vẫn sau Access). Đã sửa: `env.preview` có `"routes": []`, `"workers_dev": true`; production `"workers_dev": false`; redeploy production để lấy lại domain, kiểm chứng bằng dữ liệu khác nhau giữa 2 DB. **Bài học:** luôn `grep routes dist/server/wrangler.json` trước khi deploy preview.
 
-**Còn lại:**
+- [x] **Lighthouse 12 (2026-12-04), production, 5 trang × mobile/desktop:** accessibility **100** (gồm toàn bộ rule axe-core), performance **95–99** (LCP mobile 1.8–2.1 s, desktop 0.7–0.9 s, CLS ≈ 0, TBT ≤ 50 ms).
+  - SEO 54–66: **mọi trang có `noindex, nofollow`** vì site tạo qua wizard mặc định ở chế độ *staging*. Sửa: admin → **Site Status → Go live** (chỉ production; preview nên giữ staging).
+  - Đã sửa: link "MORE" ở home có chữ mô tả (ẩn, cho screen reader) thay `aria-label`; nhãn logo chứa chữ đang hiển thị ("phuc le, home").
+  - Không sửa: best practices 81–82 do script Cloudflare tự chèn (`/cdn-cgi/challenge-platform`, Bot Fight Mode / JS detections) dùng API deprecated; TTFB dao động 90 ms–2,6 s do cache theo từng data center.
+- Bỏ (theo quyết định 2026-12-04): backup D1 tự động bằng GitHub Action, thêm `www.dafuklab.xyz`.
 
+**Còn lại:**
 
 - [ ] Media: cấu hình `publicUrl` cho R2 (custom domain cho bucket) để ảnh serve thẳng từ R2.
 - [ ] Theo dõi: `wrangler tail`, `npx emdash doctor`, Workers Analytics; để ý limit Free plan (100k request/ngày, CPU 10ms, D1 5M rows read/ngày).
-- [ ] Backup: lịch `wrangler d1 export dafuklab --remote --output backup.sql` (cron GitHub Action hàng tuần, lưu artifact) + `npx emdash site export`.
-- [ ] Lighthouse / web-perf so với bản Angular.
 - [ ] Visual regression tự động phải chạy trên **bản build production** (`npm run build && wrangler dev` hoặc preview), không chỉ dev server: thứ tự CSS khác nhau giữa hai chế độ.
 
 ### Phase 7 – Cleanup & cutover (~0.5 ngày)

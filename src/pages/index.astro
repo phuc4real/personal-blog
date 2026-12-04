@@ -110,8 +110,8 @@ const date = (d: Date | null | undefined) => formatDate(d, site.timeZone);
 									<div class="event-body">
 										{post.data.excerpt && <p class="section-text event-paragraph">{post.data.excerpt}</p>}
 
-										<a class="more" href={`/post/${post.id}`} aria-label={`Read more about ${post.data.title}`}>
-											MORE
+										<a class="more" href={`/post/${post.id}`}>
+											MORE<span class="visually-hidden"> about {post.data.title}</span>
 										</a>
 									</div>
 								</article>

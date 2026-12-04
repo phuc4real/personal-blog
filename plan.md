@@ -123,7 +123,7 @@ Vẫn phải deploy một Astro/EmDash worker riêng chỉ để làm API, phả
 - [ ] Tag lại bản Angular cuối: `git tag angular-final` để có thể rollback. **Giữ nguyên project cũ** (không xóa) cho tới khi site mới ổn định ít nhất 1–2 tuần.
 - [ ] Chụp screenshot baseline cho visual regression (mục 2.5).
 
-### Phase 1 – Scaffold EmDash (~0.5 ngày)
+### Phase 1 – Scaffold EmDash ✅
 
 Scaffold vào thư mục tạm rồi merge vào repo (tránh đè file hiện có):
 
@@ -184,28 +184,35 @@ export default defineConfig({
 }
 ```
 
-### Phase 2 – Content model (~0.5 ngày)
+### Phase 2 – Content model ✅
 
-Định nghĩa trong `.emdash/seed.json` (seed chỉ áp dụng cho DB **mới**, trước khi chạy setup wizard; sau đó schema sống trong DB, đổi qua admin "Content Types" hoặc `npx emdash schema ...`).
+Schema + nội dung nằm trong **`seed/seed.json`** (đã validate bằng `npx emdash seed seed/seed.json --validate`). Seed được nhúng vào build và chỉ áp dụng khi DB **còn trống**, trước khi chạy setup wizard. Sau đó schema sống trong DB: đổi qua admin (*Content Types*) hoặc `npx emdash schema …`, **sửa seed không còn tác dụng** với site đã chạy.
 
-**`posts`** – `urlPattern: "/post/{slug}"` (giữ URL cũ), `supports: ["drafts","revisions","preview","search","seo"]`
+**`posts`** – `urlPattern: "/post/{slug}"` (giữ URL cũ), `supports: drafts, revisions, preview, scheduling, search, seo`, tắt comments, cột ngày trong admin = `publishedAt`.
 
-| Field | Type | Ghi chú |
+| Field | Type | Thay cho |
 |---|---|---|
-| `title` | string, required | |
-| `excerpt` | text | thay cho `preview` trong `index.json` |
-| `content` | portableText | thay cho body markdown |
-| `featured_image` | image | optional, dùng cho OG image |
-| *(ngày)* | `published_at` hệ thống | thay cho `dateKey` (`20260105` → `2026-01-05`) |
+| `title` | string, required | `title` |
+| `excerpt` | text | `preview` trong `index.json` |
+| `content` | portableText | body markdown |
+| `featured_image` | image | (mới, dùng cho OG image) |
+| *(hệ thống)* | `publishedAt` | `dateKey` (`20260105`) |
 
-Cân nhắc thêm taxonomy `tags`/`category` (tech, anime, notes…) đúng với nội dung trang about mô tả.
+**`projects`** – không có trang chi tiết (`routable: false`). Fields: `title` (Name), `url` (url, required), `description` (text), `sort_order` (integer).
 
-**`projects`** – `name` (string), `url` (string), `description` (text), `order` (integer).
+**`pages`** – `urlPattern: "/{slug}"` → `/about`. Fields: `title`, `content` (portableText).
 
-**`pages`** – `title`, `content` (portableText) – dùng cho `about`.
+**Taxonomy:** `category` với 5 term lấy từ trang about (`projects`, `notes`, `tech`, `anime`, `random`) và `tag` (để trống, thêm dần khi viết).
 
-- [ ] Viết seed, reset DB local, chạy lại wizard, xác nhận collections xuất hiện trong admin.
-- [ ] `npx emdash types` / dev server sinh `emdash-env.d.ts` để có type cho `post.data.*`.
+**Khác:** byline `Phuc Le`; menu `primary` = sidebar (`blog` `/`, `about`, `project`, `contact`), sửa được trong admin; settings: title `phuc le's blog`, tagline = câu trong welcome banner, timezone `Asia/Ho_Chi_Minh`. Bỏ widget area của template (design cyberpunk không có sidebar widget).
+
+- [x] Viết seed, reset D1 local, nạp lại: đủ 3 collection, 2 taxonomy, menu, nội dung.
+- [x] Dev server sinh `emdash-env.d.ts` với type `Post`, `Project`, `Page`.
+
+**Ghi chú dev local:**
+
+- Link *dev bypass* `/_emdash/api/setup/dev-bypass?redirect=/_emdash/admin` tạo admin giả và nạp seed (kèm nội dung), không cần passkey. Chỉ có ở dev.
+- Muốn nạp lại seed thì phải **tắt hẳn dev server** rồi xoá `.wrangler/state`. Trên Windows, dừng `npm run dev` không tự tắt `workerd`, nên tiến trình đó vẫn giữ file DB: phải kill cả cây tiến trình (`taskkill /PID <pid> /T /F`).
 
 ### Phase 3 – Port giao diện sang Astro (~2–3 ngày)
 
@@ -248,15 +255,21 @@ Chi tiết:
 - [ ] Bỏ `<base href="/">`, `routerLink` → `<a href>` thường; `routerLinkActive` → so sánh `Astro.url.pathname`.
 - [ ] Kiểm tra accessibility (axe) và `prefers-reduced-motion` như bản cũ.
 
-### Phase 4 – Migrate content (~0.5 ngày)
+### Phase 4 – Migrate content ✅ (gộp vào seed)
 
-Chỉ có 1 post + 1 project → **nhập tay qua admin là nhanh nhất**. Nếu muốn có script cho tương lai:
+Vì chỉ có 1 post + 1 project + about, toàn bộ nội dung được đưa **thẳng vào seed** (`content` trong `seed/seed.json`). Khi chạy setup wizard trên preview/production, chọn **có** nạp nội dung mẫu (*include sample content*) là có ngay nội dung thật.
 
-- [ ] Script `scripts/import-markdown.ts`: đọc `legacy/public/posts/*.md` → parse frontmatter → chuyển markdown → Portable Text blocks (`{ _type: 'block', style: 'normal'|'h2'…, children: [{ _type: 'span', text }] }`) → gọi `npx emdash content create posts --data '<json>'` (hoặc REST API với API token).
-- [ ] Map `dateKey` → `published_at`, `preview` → `excerpt`, sửa title thừa khoảng trắng.
-- [ ] Nhập project `personal-blog` vào `projects` (cập nhật description: giờ là Astro + EmDash).
-- [ ] Nhập nội dung about vào `pages/about`.
-- [ ] Ảnh (`public/assets/poster.svg`, …): asset giao diện giữ ở `public/`; ảnh trong bài upload lên Media (R2).
+- [x] `hello-world`: title đã bỏ khoảng trắng thừa, `preview` → `excerpt`, body → Portable Text, category `random`, byline Phuc Le.
+- [x] Project `personal-blog` (description cập nhật: Astro + EmDash trên Cloudflare Workers).
+- [x] Trang `about` (paragraph có bold, heading, bullet list). Dòng "Last updated" bỏ, thay bằng `updatedAt` của page.
+- [ ] **Sau khi chạy wizard trên mỗi môi trường:** lùi ngày publish của `hello-world` về 2026-01-05. Seed không đặt được ngày (luôn gán thời điểm nạp), nhưng API publish nhận `publishedAt`. Làm trong admin hoặc gọi API:
+  ```http
+  POST /_emdash/api/content/posts/hello-world/publish
+  { "publishedAt": "2026-01-05T09:00:00+07:00" }
+  ```
+  (đã thử ở local: `publishedAt` → `2026-01-05T02:00:00Z`).
+- Ảnh giao diện (`icon.svg`, `poster.svg`) đã ở `public/assets/`. Ảnh trong bài sau này upload qua Media (R2).
+- Bài mới về sau: viết trong admin, không cần script import markdown.
 
 ### Phase 5 – Deploy Cloudflare (~0.5–1 ngày)
 
@@ -297,7 +310,7 @@ npm run deploy:preview      # = CLOUDFLARE_ENV=preview astro build && wrangler d
 1. Dashboard → **Workers & Pages → Pages project `personal-blog`** → **Custom domains** → gỡ `dafuklab.xyz` (chỉ gỡ domain, không xóa project). Sau đó vào **DNS** của zone `dafuklab.xyz` kiểm tra: nếu còn record `CNAME dafuklab.xyz → personal-blog.pages.dev` thì xóa đi, vì Worker custom domain sẽ báo lỗi nếu hostname đã có DNS record. Làm tương tự cho `www` nếu có.
 2. `npx wrangler deploy` (production): Wrangler tạo D1/R2/KV và gắn custom domain `dafuklab.xyz` vào Worker.
 3. **Ngay lập tức** mở `https://dafuklab.xyz/_emdash/admin` → setup wizard → tạo admin, đăng ký **≥ 2 passkey** (VD: Windows Hello + điện thoại / security key).
-4. Nhập content (Phase 4), kiểm tra `/`, `/post/hello-world`, `/about`, `/project`, `/contact`, 404.
+4. Trong wizard chọn **nạp nội dung mẫu** (nội dung thật nằm trong seed), lùi ngày `hello-world` về 2026-01-05 (Phase 4), rồi kiểm tra `/`, `/post/hello-world`, `/about`, `/project`, `/contact`, 404.
 5. **Rollback** nếu có sự cố: gỡ custom domain khỏi Worker (Workers → `dafuklab` → Settings → Domains & Routes) rồi gắn lại vào Pages project `personal-blog` (Pages tự tạo lại CNAME). Bản Angular cuối vẫn còn trong deployment history của Pages, không cần build lại.
 
 **Email đăng nhập (tuỳ chọn):** magic link cần email provider – plugin `cloudflareEmail` (cần sender domain trên Cloudflare Email Sending + binding `send_email`) hoặc SMTP. Có thể bỏ qua nếu chỉ dùng passkey, nhưng khi đó mất hết passkey = phải reset auth qua DB. Phương án thay thế: bảo vệ `/_emdash/admin` bằng **Cloudflare Access** (`access({ teamDomain, audienceEnvVar })`).

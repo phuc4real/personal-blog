@@ -283,20 +283,24 @@ const year = new Date().getFullYear();
 			box-shadow var(--dur-ambient) var(--ease-atmospheric),
 			transform var(--dur-ambient) var(--ease-atmospheric);
 
-		&:hover {
+		&.is-active {
+			color: var(--neon-magenta);
+			text-shadow: 0 0 10px var(--glow-purple-ambient);
+		}
+
+		/* [astro] after .is-active (same specificity): hovering the current
+		   page's link used to keep magenta text on the magenta background. */
+		&:hover,
+		&:focus-visible {
 			background: var(--neon-magenta);
 			color: var(--bg-black);
+			text-shadow: none;
 			box-shadow: 0 0 16px var(--glow-magenta);
 			transform: translateX(2px);
 		}
 
 		&:active {
 			transform: translateX(0);
-		}
-
-		&.is-active {
-			color: var(--neon-magenta);
-			text-shadow: 0 0 10px var(--glow-purple-ambient);
 		}
 	}
 

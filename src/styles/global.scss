@@ -8,7 +8,7 @@
  */
 :root {
   /* Semantic Theme Variables (Default: Dark) */
-  --bg-page: #0a0a0f; /* Tinted toward purple-blue for cinematic depth */
+  --bg-page: #050508; /* [astro] deep black */
   --text-main: #fafaff; /* Subtle cool tint for softer contrast */
   --grid-line: rgba(255, 255, 255, 0.03);
   
@@ -17,7 +17,20 @@
   --neon-magenta: #ff2b9f;
   --purple-muted: #7e3c93; /* borders and frame; too dark for text (2.8:1) */
   --purple-text: #b06ad0; /* [astro] purple for text: 5.3:1 on --bg-page */
-  --accent-cyan: #00afec;
+
+  /* [astro] Cyberpunk palette: every colour has one job.
+       magenta = brand (logo, titles, current page)   cyan = interactive
+       silver  = text you read                         yellow = HUD (corners, focus, selection)
+       green   = terminal (prompt, data stream, code)  red = errors only */
+  --chrome-silver: #c3cad6;   /* 12.3:1 */
+  --chrome-dim: #8c93a3;      /* 6.6:1, meta text */
+  --neon-yellow: #f3e600;
+  --matrix-green: #3dff8f;
+  --warning-red: #ff3b5c;     /* 5.9:1 */
+  --text-read: var(--chrome-silver);
+  --text-meta: var(--chrome-dim);
+  --noise-opacity: 0.07;
+  --accent-cyan: #00e5ff; /* [astro] interactive: links, buttons */
   --text-white: var(--text-main); /* Mapped for backward compatibility */
   --text-dim: #8f8f9d;
   --divider: #1a1a1a;
@@ -83,6 +96,7 @@
   --font-logo: var(--font-audiowide, 'Audiowide'), var(--font-primary);
   /* [astro] headings: Chakra Petch's clipped corners match the glitch logo */
   --font-display: var(--font-chakra, 'Chakra Petch'), var(--font-primary);
+  --font-terminal: var(--font-terminal-face, 'Share Tech Mono'), ui-monospace, Consolas, monospace;
 
   --text-body: 16px; /* [astro] reading text: posts, pages, excerpts */
   --text-lg: 18px;
@@ -104,6 +118,12 @@
      (magenta 3.1:1, cyan 2.3:1); deeper versions of the same hues pass AA. */
   --neon-magenta: #d6007a;
   --accent-cyan: #00709e;
+  --chrome-silver: #2b2f3a;
+  --chrome-dim: #5b6170;
+  --neon-yellow: #7a6c00;
+  --matrix-green: #00804a;
+  --warning-red: #c8102e;
+  --noise-opacity: 0.05;
   
   /* Adjust derived tokens for light mode */
   --text-magenta-bright: color-mix(in srgb, var(--neon-magenta) 75%, var(--text-main));
@@ -183,8 +203,25 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--neon-magenta);
+  outline: 2px solid var(--neon-yellow); /* [astro] HUD yellow: never confused with link colours */
   outline-offset: 2px;
+}
+
+::selection {
+  background: var(--neon-yellow);
+  color: var(--bg-page);
+}
+
+/* [astro] Static film-grain noise over everything. A fixed, non-animated
+   layer: one paint, no per-frame cost. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+  opacity: var(--noise-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 /* [astro] Scoped to html.js (set by an inline script in <head>) so content stays
@@ -335,7 +372,7 @@ button {
 
 .error-message,
 .empty-message {
-  color: var(--text-magenta-medium);
+  color: var(--text-read);
   font-size: var(--text-sm);
   line-height: 1.7;
   margin: 0 0 var(--space-7);
@@ -384,9 +421,9 @@ button {
 
 .event-date {
   margin: 0 0 var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--text-magenta-soft);
-  letter-spacing: 0.6px;
+  font-family: var(--font-terminal);
+  font-size: var(--text-sm);
+  color: var(--text-meta);
 }
 
 .event-title {
@@ -419,7 +456,7 @@ button {
 .section-text {
   font-size: var(--text-body);
   line-height: 1.7;
-  color: var(--text-magenta-medium);
+  color: var(--text-read);
   margin-bottom: var(--space-6);
   overflow-wrap: break-word;
 }
@@ -448,7 +485,7 @@ button {
   p {
     font-size: var(--text-body);
     line-height: 1.75;
-    color: var(--text-magenta-medium);
+    color: var(--text-read);
     margin: 0 0 var(--space-6);
     overflow-wrap: break-word;
     hyphens: auto;
@@ -477,12 +514,16 @@ button {
 
   strong,
   b {
-    color: var(--purple-text);
+    color: var(--text-white);
     font-weight: bold;
   }
 
   em {
-    color: var(--text-magenta-bright);
+    color: var(--text-white);
+  }
+
+  li::marker {
+    color: var(--neon-magenta);
   }
 
   a {
@@ -511,7 +552,7 @@ button {
   li {
     font-size: var(--text-body);
     line-height: 1.7;
-    color: var(--text-magenta-list);
+    color: var(--text-read);
     margin: var(--space-1) 0;
     overflow-wrap: break-word;
 
@@ -528,7 +569,8 @@ button {
     background: linear-gradient(135deg, var(--bg-cyan-subtle), transparent);
 
     p {
-      color: var(--text-cyan-medium);
+      color: var(--text-read);
+      font-style: italic;
       margin-bottom: var(--space-2);
     }
 
@@ -538,11 +580,11 @@ button {
   }
 
   code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.92em;
-    color: var(--accent-cyan);
-    background: var(--bg-magenta-subtle);
-    border: 1px solid var(--border-purple-soft);
+    font-family: var(--font-terminal);
+    font-size: 0.95em;
+    color: var(--matrix-green);
+    background: color-mix(in srgb, var(--matrix-green) 6%, transparent);
+    border: 1px solid color-mix(in srgb, var(--matrix-green) 25%, transparent);
     border-radius: var(--radius-sm);
     padding: 0 4px;
   }
@@ -555,7 +597,7 @@ button {
   }
 
   &.prose .emdash-code-filename {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-terminal);
     font-size: var(--text-xs);
     color: var(--purple-text);
     background: transparent;
@@ -570,22 +612,23 @@ button {
     padding: var(--space-4);
     overflow-x: auto;
     border: 1px solid var(--purple-muted);
+    border-left: 2px solid var(--matrix-green);
     border-radius: 0;
-    background: linear-gradient(180deg, var(--gradient-cyan-soft), transparent 70%), var(--bg-page);
-    font-size: var(--text-xs);
+    background: var(--bg-page);
+    font-size: var(--text-sm);
     line-height: 1.7;
 
     &:focus-visible {
-      outline: 2px solid var(--neon-magenta);
+      outline: 2px solid var(--neon-yellow);
       outline-offset: -2px;
     }
 
     code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: var(--font-terminal);
       background: none;
       border: 0;
       padding: 0;
-      color: var(--text-cyan-medium);
+      color: var(--matrix-green);
       font-size: inherit;
     }
   }
@@ -625,7 +668,7 @@ button {
     width: 100%;
     border-collapse: collapse;
     margin: 0 0 var(--space-6);
-    color: var(--accent-cyan);
+    color: var(--text-read);
     border: 1px solid var(--purple-muted);
   }
 
@@ -639,9 +682,10 @@ button {
   }
 
   th {
-    font-size: var(--text-xs);
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
+    font-family: var(--font-terminal);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--text-meta);
   }
 }
 

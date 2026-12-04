@@ -78,11 +78,11 @@ const EMAIL_DOMAIN = "gmail.com";
 	.text {
 		font-size: var(--text-body);
 		line-height: 1.7;
-		color: var(--accent-cyan);
+		color: var(--text-read);
 		margin: 0 0 var(--space-5);
 	}
 	.text.dim {
-		color: var(--text-cyan-dim);
+		color: var(--text-meta);
 	}
 
 	.table {
@@ -103,10 +103,11 @@ const EMAIL_DOMAIN = "gmail.com";
 	}
 
 	.label {
-		font-size: var(--text-xs);
-		letter-spacing: 0.6px;
-		color: var(--accent-cyan);
-		text-transform: uppercase;
+		font-family: var(--font-terminal);
+		font-size: var(--text-sm);
+		font-weight: 400;
+		color: var(--text-meta);
+		text-transform: lowercase;
 		text-align: left;
 		padding: var(--space-4);
 		vertical-align: middle;

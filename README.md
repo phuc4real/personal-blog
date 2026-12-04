@@ -1,6 +1,6 @@
 # phuc le's blog
 
-Source of [dafuklab.xyz](https://dafuklab.xyz): a small personal blog with a cyberpunk look (neon magenta on black, glitch logo, scanlines, light mode included).
+Source of [dafuklab.xyz](https://dafuklab.xyz): a small personal blog with a cyberpunk look (neon on deep black, glitch logo, terminal home page, HUD frame, light mode included).
 
 Posts, pages and projects are written in a CMS admin, so publishing doesn't need a code change or a deploy.
 

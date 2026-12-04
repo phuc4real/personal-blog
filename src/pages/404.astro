@@ -5,12 +5,17 @@ import { pageTitle } from "../lib/site";
 import { reveal } from "../lib/reveal";
 
 Astro.response.status = 404;
+// The page is rendered through a rewrite to /404; originPathname is what the visitor asked for.
+const path = (Astro.originPathname ?? Astro.url.pathname).replace(/\/$/, "") || "/";
 ---
 
 <PageShell title={pageTitle("404 Not Found")} robots="noindex">
 	<article class="not-found">
 		<h1 class="title reveal-on-scroll">404</h1>
 		<p class="subtitle reveal-on-scroll" style={reveal(80)}>Page not found</p>
+		<p class="shell-error reveal-on-scroll" style={reveal(110)}>
+			<span class="shell-prompt" aria-hidden="true">$</span> cd {path}: no such file or directory
+		</p>
 		<p class="text reveal-on-scroll" style={reveal(140)}>
 			The page you're looking for doesn't exist or has been moved.
 		</p>
@@ -35,7 +40,11 @@ Astro.response.status = 404;
 	.title {
 		font-size: clamp(4rem, 10vw + 2rem, 8rem);
 		font-weight: 950;
-		color: var(--neon-magenta);
+		color: var(--warning-red);
+		/* [astro] the logo's chromatic split, frozen */
+		text-shadow:
+			4px 0 0 color-mix(in srgb, var(--accent-cyan) 70%, transparent),
+			-4px 0 0 color-mix(in srgb, var(--neon-magenta) 70%, transparent);
 		margin: 0 0 var(--space-6);
 		letter-spacing: 2px;
 		line-height: 1;
@@ -51,16 +60,28 @@ Astro.response.status = 404;
 	.subtitle {
 		font-size: clamp(1.5rem, 3vw + 1rem, 2rem);
 		font-weight: 900;
-		color: var(--purple-text);
-		margin: 0 0 var(--space-7);
+		color: var(--text-white);
+		margin: 0 0 var(--space-5);
 		letter-spacing: 0.8px;
 		text-transform: lowercase;
 	}
 
+	.shell-error {
+		font-family: var(--font-terminal);
+		font-size: var(--text-md);
+		color: var(--warning-red);
+		margin: 0 0 var(--space-7);
+		overflow-wrap: anywhere;
+	}
+
+	.shell-prompt {
+		color: var(--matrix-green);
+	}
+
 	.text {
-		font-size: var(--text-sm);
+		font-size: var(--text-body);
 		line-height: 1.7;
-		color: var(--text-magenta-medium);
+		color: var(--text-read);
 		margin: 0 0 var(--space-11);
 		max-width: 400px;
 		margin-left: auto;

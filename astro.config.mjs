@@ -57,6 +57,15 @@ export default defineConfig({
 			subsets: ["latin", "vietnamese"],
 			fallbacks: ["sans-serif"],
 		},
+		{
+			// Terminal voice: prompt line, dates, [back]/[top], code.
+			provider: fontProviders.google(),
+			name: "Share Tech Mono",
+			cssVariable: "--font-terminal-face",
+			weights: [400],
+			subsets: ["latin"],
+			fallbacks: ["monospace"],
+		},
 	],
 	devToolbar: { enabled: false },
 });

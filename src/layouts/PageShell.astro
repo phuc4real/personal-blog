@@ -121,6 +121,7 @@ const year = new Date().getFullYear();
 		</script>
 		<Font cssVariable="--font-audiowide" preload />
 		<Font cssVariable="--font-chakra" />
+		<Font cssVariable="--font-terminal-face" />
 		<link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
 		<link rel="alternate" type="application/rss+xml" title={`${site.title} RSS`} href="/rss.xml" />
 		<EmDashHead page={pageCtx} />
@@ -182,18 +183,18 @@ const year = new Date().getFullYear();
 
 				<section class="main" aria-label="Content">
 					<div class="main-frame">
-						{currentPath !== "/" && <button class="corner corner--top" type="button" data-go-back>BACK</button>}
+						{currentPath !== "/" && <button class="corner corner--top" type="button" data-go-back>[back]</button>}
 
 						<main id="main-content" class="content" tabindex="-1">
 							<slot />
 						</main>
 
 						<footer class="footer" aria-label="Site footer">
-							© {year} phuc4real
+							<span class="footer-prompt" aria-hidden="true">$</span> © {year} phuc4real
 						</footer>
 
-						<button class="corner corner--bottom" type="button" data-scroll-top aria-label="Scroll to top" hidden>
-							▲<br />TOP
+						<button class="corner corner--bottom" type="button" data-scroll-top hidden>
+							[top]
 						</button>
 					</div>
 				</section>
@@ -322,8 +323,62 @@ const year = new Date().getFullYear();
 	}
 
 	.main {
+		position: relative;
 		border-left: var(--frame-border-strong) solid var(--frame-border);
 		border-right: var(--frame-border-strong) solid var(--frame-border);
+	}
+
+	/* [astro] Data stream: one green packet travels down the frame's left
+	   edge. Animates background-position only (compositor-cheap). */
+	.main::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: calc(-1 * var(--frame-border-strong));
+		width: var(--frame-border-strong);
+		pointer-events: none;
+		background: linear-gradient(180deg, transparent, var(--matrix-green) 70%, transparent) no-repeat;
+		background-size: 100% 140px;
+		background-position: 0 -140px;
+		animation: data-stream 7s linear 1.8s infinite;
+	}
+
+	@keyframes data-stream {
+		from {
+			background-position: 0 -140px;
+		}
+		to {
+			background-position: 0 calc(100vh + 140px);
+		}
+	}
+
+	/* [astro] HUD brackets on the frame's four corners. */
+	.main-frame::before {
+		content: "";
+		position: absolute;
+		inset: var(--space-2);
+		pointer-events: none;
+		--hud: var(--neon-yellow);
+		--arm: 14px;
+		background:
+			linear-gradient(var(--hud), var(--hud)) top left / var(--arm) 1px,
+			linear-gradient(var(--hud), var(--hud)) top left / 1px var(--arm),
+			linear-gradient(var(--hud), var(--hud)) top right / var(--arm) 1px,
+			linear-gradient(var(--hud), var(--hud)) top right / 1px var(--arm),
+			linear-gradient(var(--hud), var(--hud)) bottom left / var(--arm) 1px,
+			linear-gradient(var(--hud), var(--hud)) bottom left / 1px var(--arm),
+			linear-gradient(var(--hud), var(--hud)) bottom right / var(--arm) 1px,
+			linear-gradient(var(--hud), var(--hud)) bottom right / 1px var(--arm);
+		background-repeat: no-repeat;
+		opacity: 0.7;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.main::before {
+			animation: none;
+			display: none;
+		}
 	}
 
 	.main-frame {
@@ -351,19 +406,22 @@ const year = new Date().getFullYear();
 	.footer {
 		margin-top: auto;
 		padding-top: var(--space-8);
-		font-size: var(--text-xs);
-		letter-spacing: 0.6px;
-		color: var(--text-cyan-medium);
+		font-family: var(--font-terminal);
+		font-size: var(--text-sm);
+		color: var(--text-meta);
+	}
+
+	.footer-prompt {
+		color: var(--matrix-green);
 	}
 
 	.corner {
 		position: absolute;
 		right: var(--space-3);
 		border: 0;
-		color: var(--text-dim);
-		font-size: var(--text-xs);
-		font-weight: 800;
-		letter-spacing: 1px;
+		color: var(--text-meta);
+		font-family: var(--font-terminal);
+		font-size: var(--text-sm);
 		cursor: pointer;
 		min-width: 44px;
 		min-height: 44px;
@@ -373,7 +431,7 @@ const year = new Date().getFullYear();
 			transform var(--dur-ambient) var(--ease-atmospheric);
 
 		&:hover {
-			color: var(--purple-text);
+			color: var(--neon-yellow);
 			transform: translateY(-1px); /* GPU-accelerated */
 		}
 

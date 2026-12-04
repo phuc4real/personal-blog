@@ -18,7 +18,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin` locally and `https://da
 
 | File                          | Purpose                                                                                        |
 | ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| `astro.config.mjs`            | Astro config: `emdash()` (D1 + R2), Workers Cache + `routeRules`, Audiowide + Chakra Petch fonts, attribute scoping |
+| `astro.config.mjs`            | Astro config: `emdash()` (D1 + R2), Workers Cache + `routeRules`, Audiowide + Chakra Petch + Share Tech Mono fonts, attribute scoping |
 | `wrangler.jsonc`              | Worker `dafuklab` on the `dafuklab.xyz` custom domain, D1/R2/DO bindings, cron                 |
 | `src/worker.ts`               | Worker entry: extends `EmDashWorker`, strips `Server-Timing` on public pages                    |
 | `src/live.config.ts`          | EmDash loader registration (boilerplate -- don't modify)                                       |
@@ -56,7 +56,7 @@ The EmDash docs are available as an MCP server at `https://docs.emdashcms.com/mc
 
 | Page         | Path            | Source                                                                    |
 | ------------ | --------------- | ------------------------------------------------------------------------- |
-| Home         | `/`             | Welcome banner (dismissible), "what's new" (latest 3), post list           |
+| Home         | `/`             | Terminal session (`whoami`, `ls posts/`) whose output is the post list     |
 | Post         | `/post/[slug]`  | `posts` entry: date, title, optional featured image, Portable Text body    |
 | CMS page     | `/[slug]`       | Any `pages` entry, e.g. `/about`                                           |
 | Projects     | `/project`      | `projects` collection, ordered by `sort_order`                             |
@@ -71,7 +71,7 @@ The EmDash docs are available as an MCP server at `https://docs.emdashcms.com/mc
 - `projects`: `title`, `url`, `description`, `sort_order`. Not routable (listed on `/project`).
 - `pages`: `title`, `content`. URL `/{slug}`.
 - Taxonomies: `category`, `tag`. Menu: `primary` (blog, about, project, contact) drives the sidebar.
-- Site settings: `title` (tab title of the home page, OG site name, RSS), `tagline` (home meta description, RSS), timezone `Asia/Ho_Chi_Minh`. The welcome banner text itself is hard-coded in `index.astro`.
+- Site settings: `title` (tab title of the home page, OG site name, RSS), `tagline` (home meta description, RSS), timezone `Asia/Ho_Chi_Minh`. The home intro text itself is hard-coded in `index.astro`.
 
 ## Theme rules
 
@@ -80,7 +80,12 @@ The EmDash docs are available as an MCP server at `https://docs.emdashcms.com/mc
   - Type: headings in **Chakra Petch** (`--font-display`, global `:where(h1…h4)` rule), reading text at `--text-body` (16px; posts 17px). Don't drop reading text back to 14px.
   - Width: frame 720px, reading column `--content-max` 660px (~70 characters per line).
   - Colour: `--purple-muted` is for borders only (2.8:1); purple **text** uses `--purple-text`. Light mode deepens `--neon-magenta` / `--accent-cyan` so text passes AA on lavender.
-  - Home shows the welcome banner and one post list: no duplicate "what's new" box or link box repeating the sidebar. Post titles are the links; their hover is the page's one loud effect (logo-style magenta/cyan split).
+  - Home shows one post list: no duplicate "what's new" box or link box repeating the sidebar. Post titles are the links; their hover is the logo-style magenta/cyan split.
+- Cyberpunk pass of 2026-12-04 (keep these decisions):
+  - Every colour has one job: magenta = brand (logo, titles, current page), cyan = interactive, `--text-read` (chrome silver) = text you read, yellow = HUD (frame corners, focus ring, selection), green = terminal (prompts, data stream, code), red = errors only. Light mode has deeper values for each.
+  - Terminal voice uses `--font-terminal` (Share Tech Mono): prompts, dates, `[back]` / `[top]`, footer, code, table headers. Lowercase, no ALL-CAPS labels.
+  - The home page's one orchestrated moment is the terminal session typing itself out (pure CSS, skipped under reduced motion). Don't add more load animations elsewhere.
+  - Ambient effects stay cheap: static noise (`body::after`), HUD brackets (`.main-frame::before`), one green packet on the frame edge (`.main::before`, background-position only, off under reduced motion).
   - BACK is hidden on `/` and on phones, and goes to `/` when the visitor arrived from another site. TOP only shows when the page scrolls. Reveal-on-scroll never hides content that is already on screen at load.
 - `scopedStyleStrategy: "attribute"` is intentional: it reproduces Angular's `[_ngcontent]` specificity so page styles beat same-named global classes. Don't switch it back to `where`.
 - CSS bundle order differs between `astro dev` and the production build. When two rules have equal specificity, don't rely on order -- raise specificity (see the `.not-found .title` fix). Check visual changes on a production build (`npm run build && npm run preview`), not only on the dev server.

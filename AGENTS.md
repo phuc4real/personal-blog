@@ -6,7 +6,7 @@ This is **dafuklab.xyz**, phuc le's personal blog: an EmDash site (a CMS built o
 npm run dev              # Astro dev server (local D1/R2 in .wrangler/state)
 npm run typecheck        # astro check
 npm run build            # production build (Worker "dafuklab")
-npm run deploy:preview   # build + deploy the preview Worker (workers.dev, own DB)
+npm run preview          # run the production build locally (workerd)
 npx emdash types         # Regenerate TypeScript types from a running site
 ```
 
@@ -19,7 +19,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin` locally and `https://da
 | File                          | Purpose                                                                                        |
 | ----------------------------- | ---------------------------------------------------------------------------------------------- |
 | `astro.config.mjs`            | Astro config: `emdash()` (D1 + R2), Workers Cache + `routeRules`, Audiowide font, attribute scoping |
-| `wrangler.jsonc`              | Worker `dafuklab` (custom domain) and `env.preview` (`dafuklab-preview`, workers.dev only)     |
+| `wrangler.jsonc`              | Worker `dafuklab` on the `dafuklab.xyz` custom domain, D1/R2/DO bindings, cron                 |
 | `src/worker.ts`               | Worker entry: extends `EmDashWorker`, strips `Server-Timing` on public pages                    |
 | `src/live.config.ts`          | EmDash loader registration (boilerplate -- don't modify)                                       |
 | `seed/seed.json`              | Schema + initial content. Only applied to an empty database by the setup wizard                |
@@ -77,7 +77,7 @@ The EmDash docs are available as an MCP server at `https://docs.emdashcms.com/mc
 
 - **Keep the cyberpunk theme pixel-identical to the Angular version.** Page styles were copied verbatim; deliberate deviations are marked `[astro]` in comments. The original sources can be read with `git show angular-final:<path>` (paths are in the "Ported verbatim from …" comments).
 - `scopedStyleStrategy: "attribute"` is intentional: it reproduces Angular's `[_ngcontent]` specificity so page styles beat same-named global classes. Don't switch it back to `where`.
-- CSS bundle order differs between `astro dev` and the production build. When two rules have equal specificity, don't rely on order -- raise specificity (see the `.not-found .title` fix). Check visual changes on a production build (`npm run deploy:preview`), not only on the dev server.
+- CSS bundle order differs between `astro dev` and the production build. When two rules have equal specificity, don't rely on order -- raise specificity (see the `.not-found .title` fix). Check visual changes on a production build (`npm run build && npm run preview`), not only on the dev server.
 - Colours come from the CSS variables at the top of `global.scss` (dark default, `[data-theme="light"]` overrides). Don't hard-code new colours.
 - Rich text from the CMS is styled by `.prose` in `global.scss` using the same values as the hand-written pages.
 - Accessibility is at Lighthouse 100: keep visible text inside accessible names (e.g. `MORE<span class="visually-hidden"> about …</span>`), and keep `prefers-reduced-motion` handling.
@@ -85,8 +85,6 @@ The EmDash docs are available as an MCP server at `https://docs.emdashcms.com/mc
 ## Deploy & environments
 
 - `release` branch → Workers Builds → Worker `dafuklab` on `dafuklab.xyz` (D1 `dafuklab`, R2 `dafuklab-media`).
-- `npm run deploy:preview` → Worker `dafuklab-preview` on `dafuklab-preview.df68.workers.dev` (D1 `dafuklab-preview`, R2 `dafuklab-media-preview`), kept in *staging* (noindex).
-- `env.preview` **must keep `"routes": []`**: `routes` is inherited from the top level, and without it a preview deploy takes the production domain (this happened once).
-- The Cloudflare env is chosen at **build** time (`CLOUDFLARE_ENV`), not with `wrangler deploy --env`.
+- There is no preview/staging Worker any more (removed 2026-12-04). If one is added back as a wrangler env: give it `"routes": []` (`routes` is inherited from the top level; a preview deploy once took the production domain), and remember the env is chosen at **build** time (`CLOUDFLARE_ENV=<env> astro build`), not with `wrangler deploy --env`.
 - Free plan: no `worker_loaders` (sandboxed plugins), 10 ms CPU per request -- keep pages cacheable.
 - Secrets: `EMDASH_ENCRYPTION_KEY` per Worker (different values). Never commit `.env`.

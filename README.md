@@ -51,7 +51,6 @@ Publishing purges the cached pages it affects right away.
 | Environment | URL | How it is deployed |
 | --- | --- | --- |
 | Production | https://dafuklab.xyz | Push or merge to `release`. Workers Builds builds and deploys it. |
-| Preview | https://dafuklab-preview.df68.workers.dev | `npm run deploy:preview`, by hand. Has its own database and bucket, and is hidden from search engines. |
 
 To roll back code, open the dashboard → Workers → `dafuklab` → Deployments, or run `npx wrangler rollback`. Content is not affected by a rollback.
 
@@ -60,6 +59,7 @@ Other commands:
 ```bash
 npm run typecheck        # astro check
 npm run build            # production build into dist/
+npm run preview          # run that build locally in workerd before pushing
 npx emdash types         # regenerate collection types from a running site
 ```
 
@@ -74,7 +74,7 @@ src/
   lib/                      site settings, date format, reveal helper
   worker.ts                 Worker entry (EmDash + header clean-up)
 seed/seed.json              schema and initial content for a new database
-wrangler.jsonc              production and preview Workers
+wrangler.jsonc              the production Worker and its bindings
 ```
 
 `AGENTS.md` has the detailed rules for working on the code: caching, theme, environments.

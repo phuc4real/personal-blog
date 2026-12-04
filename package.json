@@ -12,8 +12,6 @@
     "build": "astro build",
     "preview": "astro preview",
     "deploy": "astro build && wrangler deploy",
-    "build:preview": "cross-env CLOUDFLARE_ENV=preview astro build",
-    "deploy:preview": "npm run build:preview && wrangler deploy",
     "typecheck": "astro check"
   },
   "dependencies": {
@@ -28,7 +26,6 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@cloudflare/workers-types": "^5.20260820.1",
-    "cross-env": "^10.1.0",
     "sass": "^1.108.2",
     "wrangler": "^4.135.0"
   },

@@ -391,6 +391,7 @@ Phần dưới là kế hoạch gốc, giữ lại để tham khảo.
 - [x] `README.md` viết lại: stack, chạy local, viết bài, deploy, rollback.
 - [x] Redirect: không cần (giữ nguyên `/post/{slug}`, `/about`, `/project`, `/contact`).
 - [x] Merge vào `main` → `release` (Bước 5.4); Pages project đã xoá; nhánh `feat/emdash-migration` xoá sau khi merge bước dọn dẹp này.
+- [x] Xoá Worker preview `dafuklab-preview` (không dùng nữa) + `env.preview`, script `build:preview`/`deploy:preview`, `cross-env`. Kiểm tra giao diện bản build production bằng `npm run build && npm run preview` (workerd local).
 - Bỏ: custom domain cho R2 (`publicUrl`). Ảnh đã đi qua Workers Cache, bucket giữ private (ảnh của bài nháp không lộ). Xem lại nếu traffic ảnh lớn; nên làm trước khi có nhiều ảnh vì URL ảnh có thể nằm trong nội dung.
 
 ---

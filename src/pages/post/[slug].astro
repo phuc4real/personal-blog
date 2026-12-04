@@ -1,0 +1,88 @@
+---
+/** Single post at /post/{slug}. Ported from post-detail.component.ts, now rendering rich text. */
+import { decodeSlug, getEmDashEntry, getSeoMeta } from "emdash";
+import { Image, PortableText } from "emdash/ui";
+import PageShell from "../../layouts/PageShell.astro";
+import { formatDate, getSiteIdentity, pageTitle } from "../../lib/site";
+
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) return Astro.rewrite("/404");
+
+const { entry: post, error, cacheHint } = await getEmDashEntry("posts", slug);
+if (error) throw error;
+// Set the hint before a possible 404, so publishing this slug later purges it.
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+if (!post) return Astro.rewrite("/404");
+
+const site = await getSiteIdentity();
+
+function imageUrl(img: unknown): string | undefined {
+	if (!img || typeof img !== "object") return undefined;
+	const image = img as { src?: unknown; id?: unknown };
+	if (typeof image.src === "string" && image.src) {
+		return image.src.startsWith("http") ? image.src : new URL(image.src, Astro.url.origin).href;
+	}
+	if (typeof image.id === "string") return `${Astro.url.origin}/_emdash/api/media/file/${image.id}`;
+	return undefined;
+}
+
+const seo = getSeoMeta(post, {
+	siteTitle: site.title,
+	siteUrl: Astro.url.origin,
+	path: Astro.url.pathname.replace(/\/$/, ""),
+	defaultOgImage: imageUrl(post.data.featured_image),
+});
+
+const published = post.data.publishedAt;
+---
+
+<PageShell
+	title={pageTitle(post.data.title)}
+	pageTitle={seo.ogTitle}
+	description={seo.description ?? post.data.excerpt}
+	image={seo.ogImage}
+	canonical={seo.canonical}
+	robots={seo.robots}
+	type="article"
+	publishedTime={published?.toISOString()}
+	modifiedTime={post.data.updatedAt?.toISOString()}
+	content={{ collection: "posts", id: post.data.id, slug }}
+>
+	<article class="event" id={post.id} aria-label={`Post: ${post.data.title}`}>
+		<p class="event-date">
+			<time datetime={published?.toISOString()}>{formatDate(published, site.timeZone)}</time>
+		</p>
+		<h1 class="event-title">{post.data.title}</h1>
+
+		{
+			post.data.featured_image && (
+				<figure class="featured">
+					<Image image={post.data.featured_image} priority />
+				</figure>
+			)
+		}
+
+		<div class="event-body prose prose--post">
+			<PortableText value={post.data.content} />
+		</div>
+	</article>
+</PageShell>
+
+<style lang="scss">
+	/* From post-detail.component.ts */
+	.event {
+		color: var(--text-white);
+	}
+
+	/* [astro] new: optional featured image, framed like the rest of the UI */
+	.featured {
+		margin: 0 0 var(--space-7);
+
+		:global(img) {
+			display: block;
+			width: 100%;
+			height: auto;
+			border: 1px solid var(--purple-muted);
+		}
+	}
+</style>

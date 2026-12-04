@@ -1,43 +1,48 @@
-# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+# Dependencies
+node_modules/
 
-# Compiled output
-/dist
-/tmp
-/out-tsc
-/bazel-out
+# Build output
+dist/
+.astro/
 
-# Node
-/node_modules
-npm-debug.log
-yarn-error.log
+# EmDash local state
+.emdash/migrations.json
+uploads/
+data.db
+data.db-*
+
+# Wrangler / Cloudflare
+.wrangler/
+
+# Environment / Wrangler secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Logs
+npm-debug.log*
 
 # IDEs and editors
 .idea/
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-workspace
-
-# Visual Studio Code
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+!.vscode/mcp.json
 .history/*
 .github/skills/*
 
-# Miscellaneous
-/.angular/cache
-.sass-cache/
-/connect.lock
-/coverage
-/libpeerconnection.log
-testem.log
-/typings
-__screenshots__/
+# Legacy Angular app build artifacts
+legacy/node_modules/
+legacy/dist/
+legacy/.angular/
+
+# Visual regression output
+test-results/
+playwright-report/
 
 # System files
 .DS_Store

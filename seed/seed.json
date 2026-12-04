@@ -1,0 +1,277 @@
+{
+	"$schema": "https://emdashcms.com/seed.schema.json",
+	"version": "1",
+	"meta": {
+		"name": "dafuklab",
+		"description": "phuc le's blog: a lo-fi cyberpunk lab for tech experiments, project notes, learning references and anime thoughts.",
+		"author": "phuc4real"
+	},
+	"settings": {
+		"title": "phuc le's blog",
+		"tagline": "A digital workshop for tech experiments, project notes, learning references, and personal thoughts on tech & anime.",
+		"timezone": "Asia/Ho_Chi_Minh"
+	},
+	"collections": [
+		{
+			"slug": "posts",
+			"label": "Posts",
+			"labelSingular": "Post",
+			"description": "Blog posts shown on the home page and at /post/{slug}.",
+			"urlPattern": "/post/{slug}",
+			"supports": ["drafts", "revisions", "preview", "scheduling", "search", "seo"],
+			"commentsEnabled": false,
+			"dateField": "publishedAt",
+			"sortOrder": 1,
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "excerpt",
+					"label": "Excerpt",
+					"type": "text",
+					"searchable": true
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				},
+				{
+					"slug": "featured_image",
+					"label": "Featured Image",
+					"type": "image"
+				}
+			]
+		},
+		{
+			"slug": "projects",
+			"label": "Projects",
+			"labelSingular": "Project",
+			"description": "Pet projects listed on /project. No detail page: each links out (usually to GitHub).",
+			"routable": false,
+			"supports": ["drafts"],
+			"sortOrder": 2,
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Name",
+					"type": "string",
+					"required": true
+				},
+				{
+					"slug": "url",
+					"label": "URL",
+					"type": "url",
+					"required": true
+				},
+				{
+					"slug": "description",
+					"label": "Description",
+					"type": "text"
+				},
+				{
+					"slug": "sort_order",
+					"label": "Sort order",
+					"type": "integer",
+					"defaultValue": 0
+				}
+			]
+		},
+		{
+			"slug": "pages",
+			"label": "Pages",
+			"labelSingular": "Page",
+			"description": "Standalone pages served at /{slug} (e.g. /about).",
+			"urlPattern": "/{slug}",
+			"supports": ["drafts", "revisions", "preview", "seo"],
+			"dateField": "updatedAt",
+			"sortOrder": 3,
+			"fields": [
+				{
+					"slug": "title",
+					"label": "Title",
+					"type": "string",
+					"required": true,
+					"searchable": true
+				},
+				{
+					"slug": "content",
+					"label": "Content",
+					"type": "portableText",
+					"searchable": true
+				}
+			]
+		}
+	],
+	"taxonomies": [
+		{
+			"name": "category",
+			"label": "Categories",
+			"labelSingular": "Category",
+			"hierarchical": true,
+			"collections": ["posts"],
+			"terms": [
+				{ "slug": "projects", "label": "Project write-ups" },
+				{ "slug": "notes", "label": "Learning notes" },
+				{ "slug": "tech", "label": "Tech experiments" },
+				{ "slug": "anime", "label": "Anime" },
+				{ "slug": "random", "label": "Random thoughts" }
+			]
+		},
+		{
+			"name": "tag",
+			"label": "Tags",
+			"labelSingular": "Tag",
+			"hierarchical": false,
+			"collections": ["posts"],
+			"terms": []
+		}
+	],
+	"bylines": [
+		{
+			"id": "byline-phuc",
+			"slug": "phuc-le",
+			"displayName": "Phuc Le",
+			"websiteUrl": "https://github.com/phuc4real"
+		}
+	],
+	"menus": [
+		{
+			"name": "primary",
+			"label": "Sidebar navigation",
+			"items": [
+				{ "type": "custom", "label": "blog", "url": "/" },
+				{ "type": "custom", "label": "about", "url": "/about" },
+				{ "type": "custom", "label": "project", "url": "/project" },
+				{ "type": "custom", "label": "contact", "url": "/contact" }
+			]
+		}
+	],
+	"content": {
+		"posts": [
+			{
+				"id": "post-hello-world",
+				"slug": "hello-world",
+				"status": "published",
+				"data": {
+					"title": "Hello world",
+					"excerpt": "Hello world, this is my first post!",
+					"content": [
+						{
+							"_type": "block",
+							"_key": "hw1",
+							"style": "normal",
+							"children": [
+								{ "_type": "span", "_key": "hw1s1", "text": "Hello world, this is my first post!" }
+							]
+						}
+					]
+				},
+				"bylines": [{ "byline": "byline-phuc" }],
+				"taxonomies": {
+					"category": ["random"]
+				}
+			}
+		],
+		"projects": [
+			{
+				"id": "project-personal-blog",
+				"status": "published",
+				"data": {
+					"title": "personal-blog",
+					"url": "https://github.com/phuc4real/personal-blog",
+					"description": "A minimal, cyberpunk-themed personal blog built with Astro and EmDash CMS on Cloudflare Workers. Rich-text posts, dark/light mode toggle, edited from a real CMS.",
+					"sort_order": 1
+				}
+			}
+		],
+		"pages": [
+			{
+				"id": "page-about",
+				"slug": "about",
+				"status": "published",
+				"data": {
+					"title": "about me",
+					"content": [
+						{
+							"_type": "block",
+							"_key": "ab1",
+							"style": "normal",
+							"children": [
+								{ "_type": "span", "_key": "ab1s1", "text": "Hi, I’m " },
+								{ "_type": "span", "_key": "ab1s2", "text": "Phuc Le", "marks": ["strong"] },
+								{
+									"_type": "span",
+									"_key": "ab1s3",
+									"text": ". This is my personal blog — notes on building, learning, and shipping."
+								}
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "ab2",
+							"style": "h2",
+							"children": [{ "_type": "span", "_key": "ab2s1", "text": "what you’ll find here" }]
+						},
+						{
+							"_type": "block",
+							"_key": "ab3",
+							"style": "normal",
+							"listItem": "bullet",
+							"level": 1,
+							"children": [{ "_type": "span", "_key": "ab3s1", "text": "Short write-ups on projects" }]
+						},
+						{
+							"_type": "block",
+							"_key": "ab4",
+							"style": "normal",
+							"listItem": "bullet",
+							"level": 1,
+							"children": [{ "_type": "span", "_key": "ab4s1", "text": "Learning notes and references" }]
+						},
+						{
+							"_type": "block",
+							"_key": "ab5",
+							"style": "normal",
+							"listItem": "bullet",
+							"level": 1,
+							"children": [{ "_type": "span", "_key": "ab5s1", "text": "New tech experiments" }]
+						},
+						{
+							"_type": "block",
+							"_key": "ab6",
+							"style": "normal",
+							"listItem": "bullet",
+							"level": 1,
+							"children": [
+								{ "_type": "span", "_key": "ab6s1", "text": "My personal anime thoughts, and reviews" }
+							]
+						},
+						{
+							"_type": "block",
+							"_key": "ab7",
+							"style": "normal",
+							"listItem": "bullet",
+							"level": 1,
+							"children": [{ "_type": "span", "_key": "ab7s1", "text": "Random thoughts" }]
+						},
+						{
+							"_type": "block",
+							"_key": "ab8",
+							"style": "normal",
+							"listItem": "bullet",
+							"level": 1,
+							"children": [{ "_type": "span", "_key": "ab8s1", "text": "And more..." }]
+						}
+					]
+				}
+			}
+		]
+	}
+}

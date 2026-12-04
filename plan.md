@@ -111,8 +111,8 @@ Vẫn phải deploy một Astro/EmDash worker riêng chỉ để làm API, phả
 
 ### Phase 0 – Chuẩn bị (~0.5 ngày)
 
-- [ ] Tạo branch `feat/emdash-migration` từ `release`.
-- [ ] Cài Node **≥ 22.23.4** (yêu cầu của Cloudflare guide), Wrangler **≥ 4.135** (cần cho Worker Previews).
+- [x] Tạo branch `feat/emdash-migration` từ `release`.
+- [x] Node **≥ 22.23.4** (máy đang có v26.13.1), Wrangler **≥ 4.135** (đã cài 4.171 làm devDependency).
 - [ ] `npx wrangler login` vào account đang chứa zone `dafuklab.xyz`.
 - [x] Pages project `personal-blog` **đang nối GitHub**, production branch = **`release`**.
 - [ ] Ghi lại build command + output dir hiện tại của Pages (để còn rollback/đối chiếu).
@@ -132,11 +132,19 @@ npm create emdash@latest -- emdash-tmp --template cloudflare:starter --yes
 # hoặc chọn template "Blog" ở chế độ interactive để có sẵn collection posts
 ```
 
-- [ ] Chuyển code Angular cũ sang `legacy/` (xóa ở Phase 7), đưa nội dung scaffold lên root.
-- [ ] Kiểm tra cấu trúc sinh ra: `astro.config.mjs`, `wrangler.jsonc`, `src/worker.ts`, `src/live.config.ts`, `.emdash/seed.json`.
-- [ ] Đảm bảo `.env` (chứa `EMDASH_ENCRYPTION_KEY`) nằm trong `.gitignore`. Thêm cả `.wrangler/`, `dist/`, `emdash-env.d.ts` (nếu là file generate).
-- [ ] **Free plan (bắt buộc)**: xóa `worker_loaders` trong `wrangler.jsonc` và bỏ `sandboxRunner: sandbox()` trong `astro.config.mjs`. Trả lời **No** cho câu hỏi sandboxed plugins khi scaffold. Không bật `coEditing` (không cần cho blog 1 người).
-- [ ] `npm run dev` → mở `http://localhost:4321/_emdash/admin`, chạy setup wizard local.
+- [x] Chuyển code Angular cũ sang `legacy/` (bằng `git mv`, xóa ở Phase 7), đưa nội dung scaffold (`create-emdash@1.7.0`, template `cloudflare:blog`) lên root. `public/assets/*.svg` được copy sang `public/assets/`.
+- [x] Kiểm tra cấu trúc sinh ra: `astro.config.mjs`, `wrangler.jsonc`, `src/worker.ts`, `src/live.config.ts`, seed nằm ở **`seed/seed.json`** (khai báo qua `package.json#emdash.seed`).
+- [x] `.gitignore` đã gộp: `.env`, `.wrangler/`, `dist/`, `.astro/`, `.emdash/migrations.json`. `emdash-env.d.ts` **được commit** (template làm vậy, dev server tự cập nhật).
+- [x] **Free plan (bắt buộc)**: xóa `worker_loaders` trong `wrangler.jsonc` và bỏ `sandboxRunner: sandbox()` trong `astro.config.mjs`. Trả lời **No** cho câu hỏi sandboxed plugins khi scaffold. Không bật `coEditing` (không cần cho blog 1 người).
+- [x] `npm run dev` chạy được: `/` → 200, `/_emdash/admin` → chuyển sang `/setup`, path sai → **404 thật**. Local có link *dev bypass* (bỏ qua passkey, chỉ có trong dev). Chạy wizard local để ở Phase 2 (sau khi viết seed).
+- [x] `wrangler deploy --dry-run` OK cho cả production lẫn preview. Bundle ~21,8 MB chưa nén / ~5,9 MB gzip: **vẫn hợp lệ trên Free**, vì từ 2026-09 Cloudflare bỏ giới hạn nén 3 MB, chỉ còn giới hạn 64 MiB chưa nén cho mọi plan.
+
+**Ghi chú phát hiện trong Phase 1:**
+
+- `@astrojs/cloudflare` (v14) sinh `dist/server/wrangler.json` và **chọn environment lúc build** qua biến `CLOUDFLARE_ENV`, nên `wrangler deploy --env preview` không có tác dụng. Đã thêm script: `npm run build:preview` / `npm run deploy:preview` (dùng `cross-env` để chạy được trên Windows).
+- Template có sẵn Durable Object `EMDASH_ROOMS` (co-editing). Giữ lại vì Durable Objects SQLite dùng được trên Free; `coEditing` vẫn tắt.
+- npm 11 chặn install script: đã approve `workerd` và `esbuild` (`allowScripts` trong `package.json`). Khi các package này lên version mới thì phải approve lại (`npm install-scripts approve workerd esbuild`).
+- `npm audit` báo 5 lỗ hổng high, đều do `ws` nằm trong `miniflare` (chỉ dùng lúc dev, không có trong Worker production). Chưa xử lý.
 
 Config mục tiêu:
 
@@ -263,9 +271,9 @@ Vì `dafuklab.xyz` đang phục vụ bản Angular và passkey gắn với hostn
 
 ```bash
 npx emdash secrets generate
-npx wrangler secret put EMDASH_ENCRYPTION_KEY --env preview
+npx wrangler secret put EMDASH_ENCRYPTION_KEY --name dafuklab-preview
 npm run build
-npx wrangler deploy --env preview
+npm run deploy:preview      # = CLOUDFLARE_ENV=preview astro build && wrangler deploy
 ```
 
 - [ ] Chạy wizard trên preview, nhập thử content, so screenshot với baseline (mục 2.5), test light/dark, mobile, 404 trả status 404 thật.
@@ -281,7 +289,7 @@ npx wrangler deploy --env preview
 "vars": { "EMDASH_SITE_URL": "https://dafuklab.xyz" }
 ```
 
-- [ ] `npx wrangler secret put EMDASH_ENCRYPTION_KEY` (production, **khác** key preview).
+- [ ] `npx wrangler secret put EMDASH_ENCRYPTION_KEY --name dafuklab` (production, **khác** key preview).
 - [ ] (Khuyến nghị) Tạo Cloudflare Access app (Zero Trust Free, ≤50 user) chặn `dafuklab.xyz/_emdash/admin*`, chỉ cho email của ông vào. Như vậy không ai chen vào setup wizard trong lúc cutover, và admin có thêm một lớp bảo vệ lâu dài.
 
 **Bước 5.3 – Cutover (downtime vài phút):**
@@ -303,7 +311,7 @@ npx wrangler deploy --env preview
 - Lựa chọn thay thế đơn giản hơn: **Workers Builds**. Trên Worker `dafuklab` → Settings → Builds → connect cùng repo GitHub, production branch = `release`, deploy command `npx wrangler deploy`. Cách này giống trải nghiệm Pages hiện tại. Nhược điểm là không chạy được bước `emdash migrate` trước deploy, nên phải để `migrations.runtime: 'auto'` (blog nhỏ thì chấp nhận được). **Đề xuất: dùng Workers Builds cho đơn giản**, chuyển sang GitHub Actions khi cần kiểm soát migration.
 - Thứ tự an toàn: chỉ connect Workers Builds **sau** khi đã tắt auto-deploy của Pages, để 1 push vào `release` không kích hoạt cả hai.
 
-**Preview environment:** khai báo D1/R2 riêng trong `env.preview` của `wrangler.jsonc` (env **không** kế thừa binding từ top-level), deploy bằng `wrangler deploy --env preview`. Không gắn `routes` cho preview.
+**Preview environment:** khai báo D1/R2 riêng trong `env.preview` của `wrangler.jsonc` (env **không** kế thừa binding từ top-level), deploy bằng `npm run deploy:preview` (env được chọn lúc build, xem ghi chú Phase 1). Không gắn `routes` cho preview.
 
 **Giới hạn Workers Free cần để ý:**
 
